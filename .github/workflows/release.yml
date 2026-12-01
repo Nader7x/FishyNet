@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 3.4.0)'
+        description: 'Release version (e.g. 3.4.1)'
         required: true
-        default: '3.4.0'
+        default: '3.4.1'
       draft:
         description: 'Create as draft'
         type: boolean
@@ -50,7 +50,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-          dotnet-quality: 'preview'
 
       - name: Run Test Suite
         run: dotnet test FishyNet.sln -c Release --verbosity normal
