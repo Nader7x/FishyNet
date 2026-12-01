@@ -42,7 +42,7 @@ public sealed class UsageHistoryDocument
     public List<DeviceHistoryLedgerEntry> Devices { get; set; } = [];
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(UsageHistoryDocument))]
 internal partial class UsageHistoryJsonContext : JsonSerializerContext
 {
@@ -104,6 +104,9 @@ public sealed class UsageHistoryStore
     private readonly string _filePath;
     private readonly object _sync = new();
     private UsageHistoryDocument _doc = new();
+    private readonly Dictionary<string, DeviceHistoryLedgerEntry> _devicesByMac = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<MacAddress, (DateOnly Date, long TodayBytes, long WeekBytes, long MonthBytes)> _quickTotalsCache = new();
+    private bool _isDirty;
 
     public UsageHistoryStore(string? customFilePath = null)
     {
@@ -142,8 +145,8 @@ public sealed class UsageHistoryStore
             {
                 if (File.Exists(_filePath))
                 {
-                    string json = File.ReadAllText(_filePath);
-                    UsageHistoryDocument? loaded = JsonSerializer.Deserialize(json, UsageHistoryJsonContext.Default.UsageHistoryDocument);
+                    using FileStream fs = new(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096);
+                    UsageHistoryDocument? loaded = JsonSerializer.Deserialize(fs, UsageHistoryJsonContext.Default.UsageHistoryDocument);
                     if (loaded is not null)
                     {
                         _doc = loaded;
@@ -154,6 +157,32 @@ public sealed class UsageHistoryStore
             {
                 _doc = new UsageHistoryDocument();
             }
+
+            RebuildIndexUnlocked();
+            _isDirty = false;
+        }
+    }
+
+    private void RebuildIndexUnlocked()
+    {
+        _devicesByMac.Clear();
+        _quickTotalsCache.Clear();
+        foreach (DeviceHistoryLedgerEntry entry in _doc.Devices)
+        {
+            if (!string.IsNullOrWhiteSpace(entry.MacAddress))
+            {
+                _devicesByMac[entry.MacAddress] = entry;
+            }
+        }
+    }
+
+    public bool SaveIfDirty()
+    {
+        lock (_sync)
+        {
+            if (!_isDirty) return false;
+            SaveUnlocked();
+            return true;
         }
     }
 
@@ -161,23 +190,32 @@ public sealed class UsageHistoryStore
     {
         lock (_sync)
         {
-            try
-            {
-                string? dir = Path.GetDirectoryName(_filePath);
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
+            SaveUnlocked();
+        }
+    }
 
-                string tmpPath = _filePath + ".tmp";
-                string json = JsonSerializer.Serialize(_doc, UsageHistoryJsonContext.Default.UsageHistoryDocument);
-                File.WriteAllText(tmpPath, json);
-                File.Move(tmpPath, _filePath, overwrite: true);
-            }
-            catch
+    private void SaveUnlocked()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(_filePath);
+            if (!string.IsNullOrEmpty(dir))
             {
-                // Ignore IO error on read-only filesystems
+                Directory.CreateDirectory(dir);
             }
+
+            string tmpPath = _filePath + ".tmp";
+            using (FileStream fs = new(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 16384))
+            {
+                JsonSerializer.Serialize(fs, _doc, UsageHistoryJsonContext.Default.UsageHistoryDocument);
+            }
+
+            File.Move(tmpPath, _filePath, overwrite: true);
+            _isDirty = false;
+        }
+        catch
+        {
+            // Ignore IO error on read-only filesystems
         }
     }
 
@@ -204,10 +242,7 @@ public sealed class UsageHistoryStore
 
         lock (_sync)
         {
-            DeviceHistoryLedgerEntry? entry = _doc.Devices.FirstOrDefault(
-                d => string.Equals(d.MacAddress, macKey, StringComparison.OrdinalIgnoreCase));
-
-            if (entry is null)
+            if (!_devicesByMac.TryGetValue(macKey, out DeviceHistoryLedgerEntry? entry))
             {
                 entry = new DeviceHistoryLedgerEntry
                 {
@@ -217,6 +252,7 @@ public sealed class UsageHistoryStore
                     Vendor = vendor
                 };
                 _doc.Devices.Add(entry);
+                _devicesByMac[macKey] = entry;
             }
             else
             {
@@ -227,7 +263,7 @@ public sealed class UsageHistoryStore
 
             entry.LastSeenUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-            DailyBucketRecord? bucket = entry.DailyBuckets.FirstOrDefault(b => b.Date == dateKey);
+            DailyBucketRecord? bucket = FindBucketUnlocked(entry.DailyBuckets, dateKey);
             if (bucket is null)
             {
                 bucket = new DailyBucketRecord { Date = dateKey };
@@ -245,7 +281,29 @@ public sealed class UsageHistoryStore
             if (sentDeltaBytes > 0) bucket.UploadBytes += sentDeltaBytes;
             if (currentDownloadRateBps > bucket.PeakDownloadBps) bucket.PeakDownloadBps = currentDownloadRateBps;
             if (currentUploadRateBps > bucket.PeakUploadBps) bucket.PeakUploadBps = currentUploadRateBps;
+
+            _quickTotalsCache.Remove(mac);
+            _isDirty = true;
         }
+    }
+
+    private static DailyBucketRecord? FindBucketUnlocked(List<DailyBucketRecord> buckets, string dateKey)
+    {
+        int count = buckets.Count;
+        if (count > 0 && string.Equals(buckets[count - 1].Date, dateKey, StringComparison.Ordinal))
+        {
+            return buckets[count - 1];
+        }
+
+        for (int i = count - 2; i >= 0; i--)
+        {
+            if (string.Equals(buckets[i].Date, dateKey, StringComparison.Ordinal))
+            {
+                return buckets[i];
+            }
+        }
+
+        return null;
     }
 
     public long GetDeviceTodayTotalBytes(MacAddress mac, DateOnly? todayOverride = null)
@@ -256,9 +314,12 @@ public sealed class UsageHistoryStore
 
         lock (_sync)
         {
-            DeviceHistoryLedgerEntry? entry = _doc.Devices.FirstOrDefault(
-                d => string.Equals(d.MacAddress, macKey, StringComparison.OrdinalIgnoreCase));
-            DailyBucketRecord? bucket = entry?.DailyBuckets.FirstOrDefault(b => b.Date == dateKey);
+            if (!_devicesByMac.TryGetValue(macKey, out DeviceHistoryLedgerEntry? entry))
+            {
+                return 0L;
+            }
+
+            DailyBucketRecord? bucket = FindBucketUnlocked(entry.DailyBuckets, dateKey);
             return bucket is not null ? bucket.DownloadBytes + bucket.UploadBytes : 0L;
         }
     }
@@ -266,20 +327,26 @@ public sealed class UsageHistoryStore
     public (long TodayBytes, long WeekBytes, long MonthBytes) GetDeviceQuickTotals(MacAddress mac, DateOnly? referenceDate = null)
     {
         DateOnly today = referenceDate ?? DateOnly.FromDateTime(DateTime.Now);
-        DateOnly weekStart = today.AddDays(-6);
-        DateOnly monthStart = today.AddDays(-29);
-        string macKey = mac.ToString();
-
-        long todayTotal = 0;
-        long weekTotal = 0;
-        long monthTotal = 0;
 
         lock (_sync)
         {
-            DeviceHistoryLedgerEntry? entry = _doc.Devices.FirstOrDefault(
-                d => string.Equals(d.MacAddress, macKey, StringComparison.OrdinalIgnoreCase));
+            if (_quickTotalsCache.TryGetValue(mac, out var cached) && cached.Date == today)
+            {
+                return (cached.TodayBytes, cached.WeekBytes, cached.MonthBytes);
+            }
 
-            if (entry is null) return (0, 0, 0);
+            string macKey = mac.ToString();
+            if (!_devicesByMac.TryGetValue(macKey, out DeviceHistoryLedgerEntry? entry))
+            {
+                _quickTotalsCache[mac] = (today, 0, 0, 0);
+                return (0, 0, 0);
+            }
+
+            DateOnly weekStart = today.AddDays(-6);
+            DateOnly monthStart = today.AddDays(-29);
+            long todayTotal = 0;
+            long weekTotal = 0;
+            long monthTotal = 0;
 
             foreach (DailyBucketRecord bucket in entry.DailyBuckets)
             {
@@ -293,9 +360,10 @@ public sealed class UsageHistoryStore
                 if (d >= weekStart && d <= today) weekTotal += sum;
                 if (d >= monthStart && d <= today) monthTotal += sum;
             }
-        }
 
-        return (todayTotal, weekTotal, monthTotal);
+            _quickTotalsCache[mac] = (today, todayTotal, weekTotal, monthTotal);
+            return (todayTotal, weekTotal, monthTotal);
+        }
     }
 
     public UsageHistoryReport GetUsageReport(UsageTimeRange range, DateOnly? referenceDate = null)
@@ -437,7 +505,9 @@ public sealed class UsageHistoryStore
         lock (_sync)
         {
             _doc.Devices.Clear();
+            _devicesByMac.Clear();
+            _quickTotalsCache.Clear();
+            SaveUnlocked();
         }
-        Save();
     }
 }

@@ -347,9 +347,26 @@ public sealed class NetworkTopologyControl : FrameworkElement
         }
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => UpdateRenderSubscription();
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (Devices is INotifyCollectionChanged ncc)
+        {
+            ncc.CollectionChanged -= OnDevicesCollectionChanged;
+            ncc.CollectionChanged += OnDevicesCollectionChanged;
+        }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => StopRendering();
+        UpdateRenderSubscription();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (Devices is INotifyCollectionChanged ncc)
+        {
+            ncc.CollectionChanged -= OnDevicesCollectionChanged;
+        }
+
+        StopRendering();
+    }
 
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateRenderSubscription();
 

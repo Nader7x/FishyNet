@@ -47,8 +47,13 @@ public sealed class CaptureEngine : IDisposable
     private readonly DeviceRegistry _registry;
     private NetworkAdapterInfo? _adapter;
 
+    private const int ArpSnapLen = 256;
+    private const int PassiveIpSnapLen = 2048;
+    private const int ActiveIpSnapLen = 65535;
+
     private nint _arpHandle;
     private nint _ipHandle;
+    private int _ipHandleSnapLen;
     private readonly object _handleLock = new();
     private readonly object _observerLock = new();
 
@@ -228,7 +233,7 @@ public sealed class CaptureEngine : IDisposable
 
         lock (_handleLock)
         {
-            _arpHandle = WpcapNative.OpenLiveDevice(adapter.Id, 65535, 1, 5, out error);
+            _arpHandle = WpcapNative.OpenLiveDevice(adapter.Id, ArpSnapLen, 1, 5, out error);
             if (_arpHandle == nint.Zero)
             {
                 return false;
@@ -378,7 +383,7 @@ public sealed class CaptureEngine : IDisposable
             SendArpWhoHas(_adapter.GatewayIp);
         }
 
-        if (!EnsureIpCaptureRunning(out error))
+        if (!EnsureIpCaptureRunning(out error, requireFullFrames: true))
         {
             return false;
         }
@@ -416,11 +421,17 @@ public sealed class CaptureEngine : IDisposable
         {
             StopIpCaptureLoop();
         }
+        else if (_ipHandleSnapLen != PassiveIpSnapLen)
+        {
+            // Downgrade back to compact passive snapLen when active redirection stops
+            StopIpCaptureLoop();
+            EnsureIpCaptureRunning(out _, requireFullFrames: false);
+        }
 
         StatusLog?.Invoke("Packet redirection stopped and ARP tables restored.");
     }
 
-    private bool EnsureIpCaptureRunning(out string? error)
+    private bool EnsureIpCaptureRunning(out string? error, bool requireFullFrames = false)
     {
         error = null;
         if (_adapter is null)
@@ -429,21 +440,31 @@ public sealed class CaptureEngine : IDisposable
             return false;
         }
 
+        int desiredSnapLen = requireFullFrames ? ActiveIpSnapLen : PassiveIpSnapLen;
+
+        if (_ipHandle != nint.Zero && _ipHandleSnapLen < desiredSnapLen)
+        {
+            StopIpCaptureLoop();
+        }
+
         lock (_handleLock)
         {
             if (_ipHandle == nint.Zero)
             {
-                _ipHandle = WpcapNative.OpenLiveDevice(_adapter.Id, 65535, 1, 1, out error);
+                _ipHandle = WpcapNative.OpenLiveDevice(_adapter.Id, desiredSnapLen, 1, 1, out error);
                 if (_ipHandle == nint.Zero)
                 {
                     return false;
                 }
+
+                _ipHandleSnapLen = desiredSnapLen;
 
                 if (!WpcapNative.SetBpfFilter(_ipHandle, "ip"))
                 {
                     error = "Failed to compile BPF 'ip' filter on adapter.";
                     WpcapNative.pcap_close(_ipHandle);
                     _ipHandle = nint.Zero;
+                    _ipHandleSnapLen = 0;
                     return false;
                 }
             }
@@ -483,6 +504,7 @@ public sealed class CaptureEngine : IDisposable
             {
                 WpcapNative.pcap_close(_ipHandle);
                 _ipHandle = nint.Zero;
+                _ipHandleSnapLen = 0;
             }
         }
     }
@@ -681,6 +703,7 @@ public sealed class CaptureEngine : IDisposable
         nint activeHandle,
         bool allowForwarding)
     {
+        Diagnostics.PerformanceTelemetry.Current?.RecordPacket();
         if (!PacketPrimitives.TryInspectIpv4Packet(
             frame,
             out _,

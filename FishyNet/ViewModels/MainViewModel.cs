@@ -55,6 +55,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly TrayIconService _trayService;
     private readonly TrafficTimelineStore _timelineStore;
     private readonly AppMonitorHistoryStore _appHistoryStore;
+    private readonly FishyNet.Core.Diagnostics.PerformanceTelemetry? _telemetry;
     private readonly IAppFirewallController _appFirewall;
     private readonly AppTrafficTracker _appTracker;
     private readonly WebsiteTrafficTracker _websiteTracker;
@@ -67,6 +68,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isSyncingAdapters;
     private int _ticksSinceHistoryFlush;
     private int _ticksSinceAppMonitorRefresh;
+    private int _ticksSinceTrayUpdate;
+    private int _historyFlushInProgress;
+    private volatile bool _isWindowVisibleToUser = true;
+    private int _trayTrimGeneration;
     private double _peakDownloadBps;
     private bool _disposed;
 
@@ -199,6 +204,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ClearHistoryCommand { get; }
     public RelayCommand ExportDevicesCsvCommand { get; }
     public RelayCommand SetStatusFilterCommand { get; }
+    public RelayCommand ClearSelectedDeviceCommand { get; }
 
     public RelayCommand ToggleGamingBoostCommand { get; }
     public RelayCommand ToggleMiniHudCommand { get; }
@@ -252,6 +258,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _appHistoryStore = new AppMonitorHistoryStore(appHistoryPath);
         _hostResolver = new HostResolverService(_registry);
         _trayService = new TrayIconService();
+        _telemetry = new FishyNet.Core.Diagnostics.PerformanceTelemetry(
+            () => AppMonitor?.ActiveAppCount ?? 0,
+            () => AppMonitor?.UniqueDomainCount ?? 0,
+            () => AppMonitor?.Websites.Count ?? 0);
+        FishyNet.Core.Diagnostics.PerformanceTelemetry.Current = _telemetry;
 
         _useBitsPerSecond = _profileStore.Preferences.UseBitsPerSecond;
         _closeToTray = _profileStore.Preferences.CloseToTray;
@@ -308,6 +319,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _engine.StatusLog += msg => Application.Current?.Dispatcher.BeginInvoke(() => StatusMessage = msg);
 
         ScanSubnetCommand = new RelayCommand(() => _ = ScanSubnetAsync());
+        ClearSelectedDeviceCommand = new RelayCommand(() => SelectedDevice = null);
         ToggleRedirectionCommand = new RelayCommand(ToggleRedirection);
         ToggleUnitModeCommand = new RelayCommand(() => UseBitsPerSecond = !UseBitsPerSecond);
         MonitorAllCommand = new RelayCommand(ExecuteMonitorAll);
@@ -2073,13 +2085,63 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool IsWindowVisibleToUser => _isWindowVisibleToUser;
+
+    public void SetWindowVisibility(bool isVisible)
+    {
+        if (_isWindowVisibleToUser == isVisible)
+        {
+            return;
+        }
+
+        _isWindowVisibleToUser = isVisible;
+        int gen = Interlocked.Increment(ref _trayTrimGeneration);
+
+        if (!isVisible)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(2000, _backgroundCts.Token).ConfigureAwait(false);
+                    if (!_isWindowVisibleToUser && !_disposed && Volatile.Read(ref _trayTrimGeneration) == gen)
+                    {
+                        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+        }
+        else if (!_disposed)
+        {
+            var downSnap = new double[MainChartPoints];
+            Array.Copy(_netDownloadBuffer, downSnap, MainChartPoints);
+            NetworkDownloadSeries = downSnap;
+
+            var upSnap = new double[MainChartPoints];
+            Array.Copy(_netUploadBuffer, upSnap, MainChartPoints);
+            NetworkUploadSeries = upSnap;
+
+            if (IsAppMonitorSection)
+            {
+                AppMonitor.RefreshFromTrackers();
+            }
+        }
+    }
+
     private void OnTelemetryTick(object? sender, EventArgs e)
     {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
         SampleTelemetryTick();
+        _telemetry?.RecordTickMicroseconds(
+            (long)System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMicroseconds);
     }
 
     internal void SampleTelemetryTick(DateTime? utcNow = null)
     {
+        bool uiVisible = _isWindowVisibleToUser;
         double totalRxBps = 0;
         double totalTxBps = 0;
         long tickRxDeltaBytes = 0;
@@ -2115,24 +2177,45 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     txDelta);
             }
 
-            (long todayBytes, long weekBytes, long monthBytes) = _historyStore.GetDeviceQuickTotals(dev.Mac);
-            vm.SampleTick(rxDelta, txDelta, todayBytes, weekBytes, monthBytes);
+            if (uiVisible)
+            {
+                (long todayBytes, long weekBytes, long monthBytes) = _historyStore.GetDeviceQuickTotals(dev.Mac);
+                vm.SampleTick(rxDelta, txDelta, todayBytes, weekBytes, monthBytes);
+                totalRxBps += vm.CurrentDownloadBps;
+                totalTxBps += vm.CurrentUploadBps;
+            }
+            else
+            {
+                if (dev.DailyQuotaBytes > 0)
+                {
+                    long todayBytes = _historyStore.GetDeviceTodayTotalBytes(dev.Mac);
+                    bool exceeded = todayBytes >= dev.DailyQuotaBytes;
+                    if (dev.IsQuotaExceeded != exceeded)
+                    {
+                        dev.IsQuotaExceeded = exceeded;
+                    }
+                }
 
-            totalRxBps += vm.CurrentDownloadBps;
-            totalTxBps += vm.CurrentUploadBps;
+                totalRxBps += rxDelta;
+                totalTxBps += txDelta;
+            }
+
             sessionTotal += dev.TotalSessionBytes;
 
-            totalHttpTls += dev.HttpTlsBytes;
-            totalTcp += dev.TcpBytes;
-            totalUdp += dev.UdpBytes + dev.DnsBytes;
-            totalDnsQ += dev.DnsQueryCount;
-
-            if (vm.IsBlocked || dev.IsQuotaExceeded) blocked++;
-            else if (vm.DownloadCapKBps > 0 || vm.UploadCapKBps > 0) throttled++;
-
-            if (dev.IsGateway && dev.PingRttMs >= 0)
+            if (uiVisible)
             {
-                GatewayLatencyText = $"{dev.PingRttMs} ms";
+                totalHttpTls += dev.HttpTlsBytes;
+                totalTcp += dev.TcpBytes;
+                totalUdp += dev.UdpBytes + dev.DnsBytes;
+                totalDnsQ += dev.DnsQueryCount;
+
+                if (vm.IsBlocked || dev.IsQuotaExceeded) blocked++;
+                else if (vm.DownloadCapKBps > 0 || vm.UploadCapKBps > 0) throttled++;
+
+                if (dev.IsGateway && dev.PingRttMs >= 0)
+                {
+                    GatewayLatencyText = $"{dev.PingRttMs} ms";
+                }
             }
         }
 
@@ -2141,38 +2224,50 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _peakDownloadBps = totalRxBps;
         }
 
-        TotalDownloadText = BandwidthFormatter.FormatRate(totalRxBps, _useBitsPerSecond);
-        TotalUploadText = BandwidthFormatter.FormatRate(totalTxBps, _useBitsPerSecond);
-        PeakDownloadText = BandwidthFormatter.FormatRate(_peakDownloadBps, _useBitsPerSecond);
-        SessionTotalText = BandwidthFormatter.FormatBytes(sessionTotal);
-
-        OnlineDevicesCount = Devices.Count;
-        ThrottledDevicesCount = throttled;
-        BlockedDevicesCount = blocked;
-
         Array.Copy(_netDownloadBuffer, 1, _netDownloadBuffer, 0, MainChartPoints - 1);
         _netDownloadBuffer[MainChartPoints - 1] = totalRxBps;
-        var downSnap = new double[MainChartPoints];
-        Array.Copy(_netDownloadBuffer, downSnap, MainChartPoints);
-        NetworkDownloadSeries = downSnap;
 
         Array.Copy(_netUploadBuffer, 1, _netUploadBuffer, 0, MainChartPoints - 1);
         _netUploadBuffer[MainChartPoints - 1] = totalTxBps;
-        var upSnap = new double[MainChartPoints];
-        Array.Copy(_netUploadBuffer, upSnap, MainChartPoints);
-        NetworkUploadSeries = upSnap;
 
-        long safeSession = Math.Max(1L, sessionTotal);
-        ProtoHttpTlsSummary = $"{BandwidthFormatter.FormatBytes(totalHttpTls)} ({(totalHttpTls * 100.0 / safeSession):F0}%)";
-        ProtoTcpSummary = $"{BandwidthFormatter.FormatBytes(totalTcp)} ({(totalTcp * 100.0 / safeSession):F0}%)";
-        ProtoUdpSummary = $"{BandwidthFormatter.FormatBytes(totalUdp)} ({(totalUdp * 100.0 / safeSession):F0}%)";
-        ProtoDnsSummary = $"{totalDnsQ} DNS queries";
+        if (uiVisible)
+        {
+            TotalDownloadText = BandwidthFormatter.FormatRate(totalRxBps, _useBitsPerSecond);
+            TotalUploadText = BandwidthFormatter.FormatRate(totalTxBps, _useBitsPerSecond);
+            PeakDownloadText = BandwidthFormatter.FormatRate(_peakDownloadBps, _useBitsPerSecond);
+            SessionTotalText = BandwidthFormatter.FormatBytes(sessionTotal);
 
-        // Update System Tray tooltip & menu header
-        string modeLabel = _isRedirecting ? "Active" : "Monitoring";
-        string trayTip = $"FishyNet ({modeLabel}) — ↓ {TotalDownloadText} | ↑ {TotalUploadText} ({OnlineDevicesCount} hosts)";
-        string menuHeader = $"FishyNet — ↓ {TotalDownloadText}  ↑ {TotalUploadText}";
-        _trayService.UpdateLiveStatus(trayTip, menuHeader, _isRedirecting);
+            OnlineDevicesCount = Devices.Count;
+            ThrottledDevicesCount = throttled;
+            BlockedDevicesCount = blocked;
+
+            var downSnap = new double[MainChartPoints];
+            Array.Copy(_netDownloadBuffer, downSnap, MainChartPoints);
+            NetworkDownloadSeries = downSnap;
+
+            var upSnap = new double[MainChartPoints];
+            Array.Copy(_netUploadBuffer, upSnap, MainChartPoints);
+            NetworkUploadSeries = upSnap;
+
+            long safeSession = Math.Max(1L, sessionTotal);
+            ProtoHttpTlsSummary = $"{BandwidthFormatter.FormatBytes(totalHttpTls)} ({(totalHttpTls * 100.0 / safeSession):F0}%)";
+            ProtoTcpSummary = $"{BandwidthFormatter.FormatBytes(totalTcp)} ({(totalTcp * 100.0 / safeSession):F0}%)";
+            ProtoUdpSummary = $"{BandwidthFormatter.FormatBytes(totalUdp)} ({(totalUdp * 100.0 / safeSession):F0}%)";
+            ProtoDnsSummary = $"{totalDnsQ} DNS queries";
+        }
+
+        // Update System Tray tooltip & menu header (every tick when visible, every 4 ticks when minimized to tray)
+        _ticksSinceTrayUpdate++;
+        if (uiVisible || _ticksSinceTrayUpdate >= 4)
+        {
+            _ticksSinceTrayUpdate = 0;
+            string downText = uiVisible ? TotalDownloadText : BandwidthFormatter.FormatRate(totalRxBps, _useBitsPerSecond);
+            string upText = uiVisible ? TotalUploadText : BandwidthFormatter.FormatRate(totalTxBps, _useBitsPerSecond);
+            string modeLabel = _isRedirecting ? "Active" : "Monitoring";
+            string trayTip = $"FishyNet ({modeLabel}) — ↓ {downText} | ↑ {upText} ({Devices.Count} hosts)";
+            string menuHeader = $"FishyNet — ↓ {downText}  ↑ {upText}";
+            _trayService.UpdateLiveStatus(trayTip, menuHeader, _isRedirecting);
+        }
 
         // Smart Schedules Autonomous Evaluation & Auto-Gaming latency guard
         double gatewayPingMs = 0;
@@ -2184,12 +2279,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         SmartSchedules.Evaluate(gatewayPingMs, _registry.AllDevices, DateTime.Now);
 
-        foreach (DeviceViewModel vm in Devices)
+        if (uiVisible)
         {
-            vm.RefreshExternalCaps();
-        }
+            foreach (DeviceViewModel vm in Devices)
+            {
+                vm.RefreshExternalCaps();
+            }
 
-        UpdateTotalSpeedTickerText();
+            UpdateTotalSpeedTickerText();
+        }
 
         // Sample App & Website Monitor + Time-Machine rings every tick
         DateTime sampleUtc = utcNow ?? DateTime.UtcNow;
@@ -2200,19 +2298,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         long timelineTxBytes = Math.Max(tickTxDeltaBytes, appSnapshot.TotalUploadBps);
         _timelineStore.RecordFromSnapshots(timelineRxBytes, timelineTxBytes, appSnapshot, sampleUtc);
 
-        if (IsAppMonitorSection)
+        if (uiVisible)
         {
-            _ticksSinceAppMonitorRefresh = 0;
-            AppMonitor.RefreshFromTrackers(sampleUtc);
-        }
-        else
-        {
-            AppMonitor.RefreshAlertsOnly();
-            _ticksSinceAppMonitorRefresh++;
-            if (_ticksSinceAppMonitorRefresh >= 5)
+            if (IsAppMonitorSection)
             {
                 _ticksSinceAppMonitorRefresh = 0;
-                AppMonitor.RefreshFromTrackers(sampleUtc);
+                AppMonitor.ApplySnapshots(appSnapshot, webSnapshot, sampleUtc);
+            }
+            else
+            {
+                AppMonitor.RefreshAlertsOnly();
+                _ticksSinceAppMonitorRefresh++;
+                if (_ticksSinceAppMonitorRefresh >= 5)
+                {
+                    _ticksSinceAppMonitorRefresh = 0;
+                    AppMonitor.ApplySnapshots(appSnapshot, webSnapshot, sampleUtc);
+                }
             }
         }
 
@@ -2220,9 +2321,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_ticksSinceHistoryFlush >= 20)
         {
             _ticksSinceHistoryFlush = 0;
-            _historyStore.Save();
-            _appHistoryStore.Flush();
-            if (_activeWorkspaceTab == 1)
+            if (Interlocked.CompareExchange(ref _historyFlushInProgress, 1, 0) == 0)
+            {
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        long flushStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                        bool savedUsage = _historyStore.SaveIfDirty();
+                        bool savedApp = _appHistoryStore.FlushIfDirty();
+                        if (savedUsage || savedApp)
+                        {
+                            _telemetry?.RecordFlushMicroseconds(
+                                (long)System.Diagnostics.Stopwatch.GetElapsedTime(flushStart).TotalMicroseconds);
+                        }
+                    }
+                    finally
+                    {
+                        Volatile.Write(ref _historyFlushInProgress, 0);
+                    }
+                });
+            }
+
+            if (uiVisible && _activeWorkspaceTab == 1)
             {
                 RefreshHistoryReport();
             }
@@ -2501,5 +2622,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _engine.UnregisterTelemetryObserver(_websiteTracker);
         _engine.Dispose();
         _trayService.Dispose();
+        _telemetry?.Dispose();
     }
 }

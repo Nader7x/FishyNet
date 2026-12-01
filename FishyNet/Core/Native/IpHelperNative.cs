@@ -57,6 +57,9 @@ internal static unsafe partial class IpHelperNative
     private const uint NoError = 0;
     private const uint ErrorInsufficientBuffer = 122;
     private const int MaxBufferBytes = 8 * 1024 * 1024;
+    private const int ShrinkThresholdBytes = 512 * 1024;
+    private const int ShrinkTargetBytes = 256 * 1024;
+    private static int _consecutiveSmallReads;
 
     private static readonly int Tcp4TableOffset = (int)Marshal.OffsetOf<MibTcpTableOwnerPid>(nameof(MibTcpTableOwnerPid.table));
     private static readonly int Tcp6TableOffset = (int)Marshal.OffsetOf<MibTcp6TableOwnerPid>(nameof(MibTcp6TableOwnerPid.table));
@@ -256,6 +259,18 @@ internal static unsafe partial class IpHelperNative
             if (status == NoError)
             {
                 bytesRead = (int)Math.Min(size, (uint)_reusableBuffer.Length);
+                if (_reusableBuffer.Length > ShrinkThresholdBytes && bytesRead < ShrinkTargetBytes / 2)
+                {
+                    if (++_consecutiveSmallReads >= 16)
+                    {
+                        _reusableBuffer = new byte[ShrinkTargetBytes];
+                        _consecutiveSmallReads = 0;
+                    }
+                }
+                else
+                {
+                    _consecutiveSmallReads = 0;
+                }
                 return bytesRead >= sizeof(uint);
             }
 

@@ -57,6 +57,15 @@ public sealed class AppTrafficTracker : IPacketTelemetryObserver
         public readonly Dictionary<UdpExactKey, int> UdpExact = new(128);
         public readonly Dictionary<ushort, int> UdpWildcard = new(128);
         public readonly Dictionary<int, int> ConnectionsPerPid = new(64);
+
+        public void Clear()
+        {
+            TcpExact.Clear();
+            TcpWildcard.Clear();
+            UdpExact.Clear();
+            UdpWildcard.Clear();
+            ConnectionsPerPid.Clear();
+        }
     }
 
     private sealed class AppAccumulator
@@ -95,7 +104,9 @@ public sealed class AppTrafficTracker : IPacketTelemetryObserver
 
     private readonly Lock _refreshLock = new();
     private readonly List<SocketConnectionEntry> _scratchSockets = new(512);
-    private SocketLookupTable _lookupTable = new();
+    private readonly SocketLookupTable _tableA = new();
+    private readonly SocketLookupTable _tableB = new();
+    private SocketLookupTable _lookupTable;
     private long _lastSocketRefreshTicks;
     private readonly long _minOnDemandRefreshTicks;
 
@@ -119,6 +130,7 @@ public sealed class AppTrafficTracker : IPacketTelemetryObserver
         _metadataResolver = metadataResolver ?? new ProcessMetadataResolver();
         _firewallController = firewallController;
         _timelineStore = timelineStore;
+        _lookupTable = _tableA;
 
         double minRefreshSec = (minOnDemandRefreshInterval ?? TimeSpan.FromMilliseconds(50)).TotalSeconds;
         _minOnDemandRefreshTicks = (long)(minRefreshSec * Stopwatch.Frequency);
@@ -158,7 +170,8 @@ public sealed class AppTrafficTracker : IPacketTelemetryObserver
                 return;
             }
 
-            var next = new SocketLookupTable();
+            SocketLookupTable next = ReferenceEquals(_lookupTable, _tableA) ? _tableB : _tableA;
+            next.Clear();
             for (int i = 0; i < _scratchSockets.Count; i++)
             {
                 SocketConnectionEntry entry = _scratchSockets[i];
@@ -627,29 +640,17 @@ public sealed class AppTrafficTracker : IPacketTelemetryObserver
 
     private static void RecordContactedDomain(AppAccumulator acc, string domain, int bytes)
     {
-        if (acc.Domains.TryGetValue(domain, out _))
+        if (acc.Domains.ContainsKey(domain) || acc.Domains.Count < MaxContactedPerApp)
         {
-            acc.Domains.AddOrUpdate(domain, bytes, (_, old) => old + bytes);
-            return;
-        }
-
-        if (acc.Domains.Count < MaxContactedPerApp)
-        {
-            acc.Domains.AddOrUpdate(domain, bytes, (_, old) => old + bytes);
+            acc.Domains.AddOrUpdate(domain, static (_, b) => b, static (_, old, b) => old + b, (long)bytes);
         }
     }
 
     private static void RecordContactedIp(AppAccumulator acc, Ipv4Address remoteIp, int bytes)
     {
-        if (acc.RemoteIps.TryGetValue(remoteIp, out _))
+        if (acc.RemoteIps.ContainsKey(remoteIp) || acc.RemoteIps.Count < MaxContactedPerApp)
         {
-            acc.RemoteIps.AddOrUpdate(remoteIp, bytes, (_, old) => old + bytes);
-            return;
-        }
-
-        if (acc.RemoteIps.Count < MaxContactedPerApp)
-        {
-            acc.RemoteIps.AddOrUpdate(remoteIp, bytes, (_, old) => old + bytes);
+            acc.RemoteIps.AddOrUpdate(remoteIp, static (_, b) => b, static (_, old, b) => old + b, (long)bytes);
         }
     }
 

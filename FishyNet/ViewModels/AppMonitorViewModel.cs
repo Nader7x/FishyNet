@@ -989,6 +989,20 @@ public sealed class AppMonitorViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Applies already-sampled snapshots from MainViewModel to avoid duplicate GetSnapshot() allocations.
+    /// </summary>
+    public void ApplySnapshots(AppTrafficSnapshot appSnapshot, WebsiteTrafficSnapshot webSnapshot, DateTime? utcNow = null)
+    {
+        _lastRefreshUtc = utcNow;
+        _lastAppSnapshot = appSnapshot;
+        _lastAllWebSnapshot = webSnapshot;
+
+        RefreshFromCurrentSnapshots();
+        RefreshTimeline();
+        RefreshAlertsOnly();
+    }
+
+    /// <summary>
     /// Lightweight alert-only refresh used when App Monitor is not the active tab so header badges stay live.
     /// </summary>
     public void RefreshAlertsOnly()

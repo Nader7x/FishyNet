@@ -55,6 +55,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+*.gcdump
+*.nettrace
 
 # StyleCop
 StyleCopReport.xml
@@ -341,6 +343,8 @@ healthchecksdb
 
 # FishyNet Build & Installer Artifacts
 artifacts/
+*.gcdump
+*.nettrace
 *.msi
 *.wixpdb
 publish/

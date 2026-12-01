@@ -52,6 +52,16 @@ public sealed class DeviceViewModel : ObservableObject
     private bool _isBatchSelected;
 
     private IReadOnlyList<double> _sparklineSnapshot = Array.Empty<double>();
+    private bool _hasSampledOnce;
+    private bool _sparklineIsAllZero = true;
+    private long _lastTodayBytes = -1;
+    private long _lastWeekBytes = -1;
+    private long _lastMonthBytes = -1;
+    private long _lastSessionBytes = -1;
+    private int _lastPingRtt = int.MinValue;
+    private int _lastFormattedDownCap = -1;
+    private int _lastFormattedUpCap = -1;
+    private bool _lastQuotaExceeded;
 
     public event Action<DeviceViewModel>? RuleModified;
     public event Action<DeviceViewModel>? BatchSelectionChanged;
@@ -584,19 +594,29 @@ public sealed class DeviceViewModel : ObservableObject
     public void SampleTick(double rawRxBps, double rawTxBps, long todayTotalBytes, long weekTotalBytes, long monthTotalBytes)
     {
         // Fast response EMA (70% new sample, 30% previous) with snap-to-zero below 8 B/s
-        _smoothedDownloadBps = rawRxBps < 8.0 ? 0.0 : (rawRxBps * 0.75) + (_smoothedDownloadBps * 0.25);
-        _smoothedUploadBps = rawTxBps < 8.0 ? 0.0 : (rawTxBps * 0.75) + (_smoothedUploadBps * 0.25);
+        double nextDown = rawRxBps < 8.0 ? 0.0 : (rawRxBps * 0.75) + (_smoothedDownloadBps * 0.25);
+        double nextUp = rawTxBps < 8.0 ? 0.0 : (rawTxBps * 0.75) + (_smoothedUploadBps * 0.25);
+        bool ratesWereZero = _smoothedDownloadBps == 0.0 && _smoothedUploadBps == 0.0;
+        _smoothedDownloadBps = nextDown;
+        _smoothedUploadBps = nextUp;
 
-        Array.Copy(_downloadHistory, 1, _downloadHistory, 0, SparklineLength - 1);
-        _downloadHistory[SparklineLength - 1] = _smoothedDownloadBps;
+        if (todayTotalBytes != _lastTodayBytes)
+        {
+            _lastTodayBytes = todayTotalBytes;
+            TodayUsageText = BandwidthFormatter.FormatBytes(todayTotalBytes);
+        }
 
-        var copy = new double[SparklineLength];
-        Array.Copy(_downloadHistory, copy, SparklineLength);
-        SparklineSeries = copy;
+        if (weekTotalBytes != _lastWeekBytes)
+        {
+            _lastWeekBytes = weekTotalBytes;
+            WeekUsageText = BandwidthFormatter.FormatBytes(weekTotalBytes);
+        }
 
-        TodayUsageText = BandwidthFormatter.FormatBytes(todayTotalBytes);
-        WeekUsageText = BandwidthFormatter.FormatBytes(weekTotalBytes);
-        MonthUsageText = BandwidthFormatter.FormatBytes(monthTotalBytes);
+        if (monthTotalBytes != _lastMonthBytes)
+        {
+            _lastMonthBytes = monthTotalBytes;
+            MonthUsageText = BandwidthFormatter.FormatBytes(monthTotalBytes);
+        }
 
         // Enforce daily quota if set
         if (Model.DailyQuotaBytes > 0)
@@ -608,7 +628,52 @@ public sealed class DeviceViewModel : ObservableObject
             }
         }
 
-        UpdateFormattedStrings();
+        bool isIdle = nextDown == 0.0 && nextUp == 0.0 && ratesWereZero;
+        if (!isIdle || !_sparklineIsAllZero || !_hasSampledOnce)
+        {
+            Array.Copy(_downloadHistory, 1, _downloadHistory, 0, SparklineLength - 1);
+            _downloadHistory[SparklineLength - 1] = _smoothedDownloadBps;
+
+            if (_smoothedDownloadBps > 0.0)
+            {
+                _sparklineIsAllZero = false;
+            }
+            else if (!_sparklineIsAllZero)
+            {
+                bool allZero = true;
+                for (int i = 0; i < SparklineLength; i++)
+                {
+                    if (_downloadHistory[i] > 0.0) { allZero = false; break; }
+                }
+                _sparklineIsAllZero = allZero;
+            }
+
+            var copy = new double[SparklineLength];
+            Array.Copy(_downloadHistory, copy, SparklineLength);
+            SparklineSeries = copy;
+        }
+
+        long sessionBytes = Model.TotalSessionBytes;
+        int rtt = Model.PingRttMs;
+        bool quotaExceeded = Model.IsQuotaExceeded;
+        bool stateChanged = !_hasSampledOnce
+            || !isIdle
+            || sessionBytes != _lastSessionBytes
+            || rtt != _lastPingRtt
+            || _downloadCapKBps != _lastFormattedDownCap
+            || _uploadCapKBps != _lastFormattedUpCap
+            || quotaExceeded != _lastQuotaExceeded;
+
+        if (stateChanged)
+        {
+            _hasSampledOnce = true;
+            _lastSessionBytes = sessionBytes;
+            _lastPingRtt = rtt;
+            _lastFormattedDownCap = _downloadCapKBps;
+            _lastFormattedUpCap = _uploadCapKBps;
+            _lastQuotaExceeded = quotaExceeded;
+            UpdateFormattedStrings();
+        }
     }
 
     private void UpdateFormattedStrings()

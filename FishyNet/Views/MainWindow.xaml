@@ -1512,16 +1512,44 @@
                 </Grid>
 
                 <!-- #############################################################
-                     SECTION 2: APP & WEBSITE MONITOR (GlassWire-Inspired View)
+                     SECTION 2: APP & WEBSITE MONITOR (Lazy-loaded on navigation)
                      ############################################################# -->
-                <Grid Visibility="{Binding IsAppMonitorSection, Converter={StaticResource BoolToVis}}">
-                    <views:AppMonitorView DataContext="{Binding AppMonitor}" />
-                </Grid>
+                <ContentControl Content="{Binding}">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="ContentTemplate" Value="{x:Null}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAppMonitorSection}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="ContentTemplate">
+                                        <Setter.Value>
+                                            <DataTemplate>
+                                                <views:AppMonitorView DataContext="{Binding AppMonitor}" />
+                                            </DataTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
 
                 <!-- #############################################################
-                     SECTION 3: TOPOLOGY & SECURITY
+                     SECTION 3: TOPOLOGY & SECURITY (Lazy-loaded on navigation)
                      ############################################################# -->
-                <Grid Visibility="{Binding IsTopologySecuritySection, Converter={StaticResource BoolToVis}}">
+                <ContentControl Content="{Binding}">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="ContentTemplate" Value="{x:Null}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTopologySecuritySection}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="ContentTemplate">
+                                        <Setter.Value>
+                                            <DataTemplate>
+                                                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="1.15*" />
                         <RowDefinition Height="*" />
@@ -1565,7 +1593,7 @@
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Style="{StaticResource GlassChipButtonStyle}"
                                             Content="Clear Node"
-                                            Click="OnDismissTopologyHudClicked"
+                                            Command="{Binding ClearSelectedDeviceCommand}"
                                             Visibility="{Binding HasSelectedDevice, Converter={StaticResource BoolToVis}}" />
                                 </StackPanel>
                             </Grid>
@@ -1778,12 +1806,31 @@
                                        Visibility="{Binding DnsQueryLogs.Count, Converter={StaticResource CountZeroToVis}}" />
                         </Grid>
                     </Border>
-                </Grid>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
 
                 <!-- #############################################################
-                     SECTION 4: HISTORY & POLICIES (Usage History + DPI Analytics + Smart Schedules)
+                     SECTION 4: HISTORY & POLICIES (Lazy-loaded on navigation)
                      ############################################################# -->
-                <Grid Visibility="{Binding IsHistoryPoliciesSection, Converter={StaticResource BoolToVis}}">
+                <ContentControl Content="{Binding}">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="ContentTemplate" Value="{x:Null}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHistoryPoliciesSection}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="ContentTemplate">
+                                        <Setter.Value>
+                                            <DataTemplate>
+                                                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="1.15*" />
@@ -2129,7 +2176,15 @@
                             </Grid>
                         </Border>
                     </Grid>
-                </Grid>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
             </Grid>
 
             <!-- =================================================================

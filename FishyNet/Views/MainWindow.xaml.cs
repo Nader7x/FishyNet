@@ -179,6 +179,7 @@ public partial class MainWindow : Window
         base.OnStateChanged(e);
         if (WindowState == WindowState.Minimized && _viewModel.CloseToTray)
         {
+            _viewModel.SetWindowVisibility(false);
             Hide();
             if (!_hasShownTrayNotice)
             {
@@ -193,6 +194,7 @@ public partial class MainWindow : Window
         if (!_isExplicitExit && _viewModel.CloseToTray)
         {
             e.Cancel = true;
+            _viewModel.SetWindowVisibility(false);
             Hide();
             if (!_hasShownTrayNotice)
             {
@@ -214,6 +216,7 @@ public partial class MainWindow : Window
 
     public void RestoreFromTray()
     {
+        _viewModel.SetWindowVisibility(true);
         Show();
         if (WindowState == WindowState.Minimized)
         {

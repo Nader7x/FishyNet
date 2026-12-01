@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
@@ -18,22 +19,33 @@ public interface IProcessMetadataResolver
 /// and optional frozen WPF BitmapSource icon via SHGetFileInfoW).
 /// Safe in headless xUnit tests when Application.Current is null.
 /// </summary>
-public sealed unsafe partial class ProcessMetadataResolver : IProcessMetadataResolver
+public sealed partial class ProcessMetadataResolver : IProcessMetadataResolver
 {
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint ShgfiIcon = 0x000000100;
     private const uint ShgfiSmallIcon = 0x000000001;
     private const int MaxCacheEntries = 2048;
+    private const int MaxExeCacheEntries = 256;
 
     private readonly bool? _iconExtractionOverride;
     private readonly long _pidCacheTtlTicks;
     private readonly ConcurrentDictionary<int, (ProcessMetadata Metadata, long TimestampTicks)> _pidCache = new();
     private readonly ConcurrentDictionary<string, CachedExeInfo> _exeCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _pendingEnrichments = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Channel<(int Pid, string ExePath, string ProcessName)> _enrichmentChannel =
+        Channel.CreateBounded<(int Pid, string ExePath, string ProcessName)>(
+            new BoundedChannelOptions(256)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = false
+            });
+    private int _workerStarted;
 
     private sealed record CachedExeInfo(string DisplayName, string Publisher, BitmapSource? Icon);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct ShFileInfoW
+    private unsafe struct ShFileInfoW
     {
         public nint hIcon;
         public int iIcon;
@@ -49,14 +61,14 @@ public sealed unsafe partial class ProcessMetadataResolver : IProcessMetadataRes
     private static partial int CloseHandle(nint hObject);
 
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
-    private static partial int QueryFullProcessImageName(
+    private static unsafe partial int QueryFullProcessImageName(
         nint hProcess,
         uint dwFlags,
         char* lpExeName,
         ref uint lpdwSize);
 
     [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW")]
-    private static partial nint SHGetFileInfo(
+    private static unsafe partial nint SHGetFileInfo(
         char* pszPath,
         uint dwFileAttributes,
         ref ShFileInfoW psfi,
@@ -142,44 +154,84 @@ public sealed unsafe partial class ProcessMetadataResolver : IProcessMetadataRes
         }
 
         string displayName = Path.GetFileNameWithoutExtension(processName);
-        string publisher = string.Empty;
-
-        try
-        {
-            if (File.Exists(exePath))
-            {
-                FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(exePath);
-                if (!string.IsNullOrWhiteSpace(fvi.FileDescription))
-                {
-                    displayName = fvi.FileDescription.Trim();
-                }
-                if (!string.IsNullOrWhiteSpace(fvi.CompanyName))
-                {
-                    publisher = fvi.CompanyName.Trim();
-                }
-            }
-        }
-        catch
-        {
-            // Ignore inaccessible binary metadata
-        }
-
         if (string.IsNullOrWhiteSpace(displayName))
         {
             displayName = processName;
         }
 
-        BitmapSource? icon = ShouldExtractIcons() ? TryExtractSmallIcon(exePath) : null;
+        // Offload File.Exists / FileVersionInfo / SHGetFileInfoW icon extraction off the packet capture thread
+        EnqueueBackgroundEnrichment(processId, exePath, processName);
+        return new ProcessMetadata(processId, processName, displayName, exePath, string.Empty, null);
+    }
 
-        if (_exeCache.Count >= MaxCacheEntries)
+    private void EnqueueBackgroundEnrichment(int processId, string exePath, string processName)
+    {
+        if (!_pendingEnrichments.TryAdd(exePath, 1))
         {
-            _exeCache.Clear();
+            return;
         }
 
-        // Only cache icon once icon extraction is enabled (or cache metadata cleanly)
-        _exeCache[exePath] = new CachedExeInfo(displayName, publisher, icon);
+        if (Interlocked.CompareExchange(ref _workerStarted, 1, 0) == 0)
+        {
+            _ = Task.Run(RunEnrichmentWorkerAsync);
+        }
 
-        return new ProcessMetadata(processId, processName, displayName, exePath, publisher, icon);
+        _enrichmentChannel.Writer.TryWrite((processId, exePath, processName));
+    }
+
+    private async Task RunEnrichmentWorkerAsync()
+    {
+        await foreach ((int pid, string exePath, string processName) in _enrichmentChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            try
+            {
+                string displayName = Path.GetFileNameWithoutExtension(processName);
+                string publisher = string.Empty;
+
+                try
+                {
+                    if (File.Exists(exePath))
+                    {
+                        FileVersionInfo fvi = FileVersionInfo.GetVersionInfo(exePath);
+                        if (!string.IsNullOrWhiteSpace(fvi.FileDescription))
+                        {
+                            displayName = fvi.FileDescription.Trim();
+                        }
+                        if (!string.IsNullOrWhiteSpace(fvi.CompanyName))
+                        {
+                            publisher = fvi.CompanyName.Trim();
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore inaccessible binary metadata
+                }
+
+                if (string.IsNullOrWhiteSpace(displayName))
+                {
+                    displayName = processName;
+                }
+
+                BitmapSource? icon = ShouldExtractIcons() ? TryExtractSmallIcon(exePath) : null;
+
+                if (_exeCache.Count >= MaxExeCacheEntries)
+                {
+                    _exeCache.Clear();
+                }
+
+                _exeCache[exePath] = new CachedExeInfo(displayName, publisher, icon);
+                _pidCache[pid] = (new ProcessMetadata(pid, processName, displayName, exePath, publisher, icon), Stopwatch.GetTimestamp());
+            }
+            catch
+            {
+                // Ignore background enrichment failures
+            }
+            finally
+            {
+                _pendingEnrichments.TryRemove(exePath, out _);
+            }
+        }
     }
 
     private bool ShouldExtractIcons()
@@ -192,7 +244,7 @@ public sealed unsafe partial class ProcessMetadataResolver : IProcessMetadataRes
         return Application.Current is not null;
     }
 
-    private static string TryQueryProcessImagePath(int processId)
+    private static unsafe string TryQueryProcessImagePath(int processId)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -243,7 +295,7 @@ public sealed unsafe partial class ProcessMetadataResolver : IProcessMetadataRes
         }
     }
 
-    private static BitmapSource? TryExtractSmallIcon(string exePath)
+    private static unsafe BitmapSource? TryExtractSmallIcon(string exePath)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(exePath))
         {

@@ -33,6 +33,7 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
         ushort RemotePort);
 
     private readonly record struct WebsiteKey(string Domain, Ipv4Address SourceHostIp, string ProtocolPort);
+    private readonly record struct DomainHostKey(string Domain, Ipv4Address SourceHostIp);
 
     private sealed class DnsReverseRecord
     {
@@ -67,6 +68,8 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
     private readonly ConcurrentDictionary<IpAddressKey, DnsReverseRecord> _globalDnsCache = new();
     private readonly ConcurrentDictionary<FlowKey, (string Domain, long LastSeenTicks)> _flowDomainMap = new();
     private readonly ConcurrentDictionary<WebsiteKey, WebsiteAccumulator> _websites = new();
+    private readonly ConcurrentDictionary<DomainHostKey, byte> _dnsPlaceholders = new();
+    private readonly ConcurrentDictionary<DomainHostKey, byte> _higherLayerKeys = new();
 
     public WebsiteTrafficTracker(
         DeviceRegistry? deviceRegistry = null,
@@ -124,6 +127,7 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
             {
                 string dnsPortProto = flow.RemotePort == 5353 ? "5353 · DNS" : "53 · DNS";
                 WebsiteAccumulator acc = GetOrCreateWebsite(domain, in flow, dnsPortProto, ipText, nowTicks);
+                _dnsPlaceholders[new DomainHostKey(domain, flow.DeviceIp)] = 1;
                 acc.ResolvedIp = ipText;
                 Interlocked.Increment(ref acc.HitCount);
                 Interlocked.Exchange(ref acc.LastSeenUtcTicks, nowTicks);
@@ -240,7 +244,7 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
         string protocolPort = FormatProtocolPort(in flow);
         PromoteDnsPlaceholderIfExists(domain, flow.DeviceIp, out long carriedHits, out _);
 
-        WebsiteAccumulator acc = GetOrCreateWebsite(domain, in flow, protocolPort, flow.RemoteIp.ToString(), nowTicks);
+        WebsiteAccumulator acc = GetOrCreateWebsite(domain, in flow, protocolPort, resolvedIp: null, nowTicks);
         if (flow.IsOutbound)
         {
             Interlocked.Add(ref acc.UploadBytes, flow.ByteCount);
@@ -344,6 +348,8 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
     public void Clear()
     {
         _websites.Clear();
+        _dnsPlaceholders.Clear();
+        _higherLayerKeys.Clear();
         _flowDomainMap.Clear();
         _deviceDnsCache.Clear();
         _globalDnsCache.Clear();
@@ -392,19 +398,8 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
         return false;
     }
 
-    private bool HasHigherLayerEntry(string domain, Ipv4Address sourceIp)
-    {
-        foreach (WebsiteKey key in _websites.Keys)
-        {
-            if (key.SourceHostIp == sourceIp &&
-                string.Equals(key.Domain, domain, StringComparison.OrdinalIgnoreCase) &&
-                !key.ProtocolPort.EndsWith("DNS", StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    private bool HasHigherLayerEntry(string domain, Ipv4Address sourceIp) =>
+        _higherLayerKeys.ContainsKey(new DomainHostKey(domain, sourceIp));
 
     private void PromoteDnsPlaceholderIfExists(
         string domain,
@@ -414,6 +409,12 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
     {
         carriedHits = 0;
         carriedIp = null;
+
+        var hostKey = new DomainHostKey(domain, sourceIp);
+        if (!_dnsPlaceholders.TryRemove(hostKey, out _))
+        {
+            return;
+        }
 
         if (_websites.TryRemove(new WebsiteKey(domain, sourceIp, "53 · DNS"), out WebsiteAccumulator? dnsAcc) ||
             _websites.TryRemove(new WebsiteKey(domain, sourceIp, "5353 · DNS"), out dnsAcc))
@@ -427,15 +428,21 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
         string domain,
         in PacketFlowObservation flow,
         string protocolPort,
-        string resolvedIp,
+        string? resolvedIp,
         long nowTicks)
     {
         var key = new WebsiteKey(domain, flow.DeviceIp, protocolPort);
         if (_websites.TryGetValue(key, out WebsiteAccumulator? existing))
         {
-            if (string.IsNullOrEmpty(existing.ResolvedIp) && !string.IsNullOrEmpty(resolvedIp))
+            if (string.IsNullOrEmpty(existing.ResolvedIp))
             {
-                existing.ResolvedIp = resolvedIp;
+                string ipText = !string.IsNullOrEmpty(resolvedIp)
+                    ? resolvedIp
+                    : (flow.RemoteIp.IsZero ? string.Empty : flow.RemoteIp.ToString());
+                if (!string.IsNullOrEmpty(ipText))
+                {
+                    existing.ResolvedIp = ipText;
+                }
             }
             return existing;
         }
@@ -459,6 +466,10 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
             }
         }
 
+        string effectiveResolvedIp = !string.IsNullOrEmpty(resolvedIp)
+            ? resolvedIp
+            : (flow.RemoteIp.IsZero ? string.Empty : flow.RemoteIp.ToString());
+
         string sourceHost = flow.IsLocalHost
             ? "This PC"
             : (_deviceRegistry?.TryGetByIp(flow.DeviceIp)?.DisplayName ?? flow.DeviceIp.ToString());
@@ -470,12 +481,17 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
             ProtocolPort = protocolPort,
             SourceHostIp = flow.DeviceIp,
             IsLocalHost = flow.IsLocalHost,
-            ResolvedIp = resolvedIp,
+            ResolvedIp = effectiveResolvedIp,
             SourceHost = sourceHost,
             AppName = flow.IsLocalHost ? string.Empty : "LAN Host",
             LastSeenUtcTicks = nowTicks,
             IsSinkholed = IsDomainSinkholed(flow.DeviceIp, domain)
         };
+
+        if (!protocolPort.EndsWith("DNS", StringComparison.Ordinal))
+        {
+            _higherLayerKeys[new DomainHostKey(domain, flow.DeviceIp)] = 1;
+        }
 
         return _websites.GetOrAdd(key, created);
     }
@@ -517,16 +533,27 @@ public sealed class WebsiteTrafficTracker : IPacketTelemetryObserver
         ushort port = flow.RemotePort;
         if (flow.TransportProtocol == 17)
         {
-            if (port == 443) return "443 · QUIC";
-            if (port is 53 or 5353) return $"{port} · DNS";
-            return port > 0 ? $"{port} · UDP" : "UDP";
+            return port switch
+            {
+                443 => "443 · QUIC",
+                53 => "53 · DNS",
+                5353 => "5353 · DNS",
+                0 => "UDP",
+                _ => $"{port} · UDP"
+            };
         }
 
         if (flow.TransportProtocol == 6)
         {
-            if (port is 443 or 8443) return $"{port} · TLS";
-            if (port is 80 or 8080) return $"{port} · HTTP";
-            return port > 0 ? $"{port} · TCP" : "TCP";
+            return port switch
+            {
+                443 => "443 · TLS",
+                8443 => "8443 · TLS",
+                80 => "80 · HTTP",
+                8080 => "8080 · HTTP",
+                0 => "TCP",
+                _ => $"{port} · TCP"
+            };
         }
 
         return flow.Protocol == ProtocolKind.Icmp ? "ICMP" : "IP";

@@ -44,8 +44,13 @@ public sealed class DeviceRegistry
 {
     private readonly ConcurrentDictionary<Ipv4Address, NetworkDevice> _byIp = new();
     private readonly ConcurrentDictionary<MacAddress, NetworkDevice> _byMac = new();
-    private readonly Channel<NetworkEvent> _eventChannel = Channel.CreateUnbounded<NetworkEvent>(
-        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+    private readonly Channel<NetworkEvent> _eventChannel = Channel.CreateBounded<NetworkEvent>(
+        new BoundedChannelOptions(2048)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+            SingleWriter = false
+        });
 
     private MacAddress _trustedGatewayMac = MacAddress.Zero;
     private Ipv4Address _gatewayIp = Ipv4Address.Zero;
