@@ -64,6 +64,47 @@ public sealed class SmartScheduleEngine
             endTime: new TimeSpan(17, 0, 0)));
     }
 
+    public void ApplySavedStates(IReadOnlyList<SavedSmartRuleState>? savedStates)
+    {
+        if (savedStates is null || savedStates.Count == 0)
+        {
+            return;
+        }
+
+        foreach (SavedSmartRuleState saved in savedStates)
+        {
+            SmartScheduleRule? match = Rules.FirstOrDefault(
+                r => string.Equals(r.Name, saved.Name, StringComparison.OrdinalIgnoreCase));
+            if (match is null) continue;
+
+            match.IsEnabled = saved.IsEnabled;
+            if (saved.LatencyThresholdMs > 0)
+            {
+                match.LatencyThresholdMs = saved.LatencyThresholdMs;
+            }
+            if (saved.ThrottleCapKBps > 0)
+            {
+                match.ThrottleCapKBps = saved.ThrottleCapKBps;
+            }
+        }
+    }
+
+    public List<SavedSmartRuleState> ExportSavedStates()
+    {
+        var list = new List<SavedSmartRuleState>(Rules.Count);
+        foreach (SmartScheduleRule rule in Rules)
+        {
+            list.Add(new SavedSmartRuleState
+            {
+                Name = rule.Name,
+                IsEnabled = rule.IsEnabled,
+                LatencyThresholdMs = rule.LatencyThresholdMs,
+                ThrottleCapKBps = rule.ThrottleCapKBps
+            });
+        }
+        return list;
+    }
+
     /// <summary>
     /// Evaluates all rules against current telemetry and device collection.
     /// Safely applies caps and restores original caps upon rule cessation.

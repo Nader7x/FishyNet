@@ -45,19 +45,115 @@ public sealed class AppFirewallService : IAppFirewallController
 
     private readonly NetshCommandRunner _commandRunner;
     private readonly bool _requireExistingFile;
+    private readonly Action<IReadOnlyCollection<string>>? _onBlockedAppsChanged;
     private readonly ConcurrentDictionary<string, string> _blockedRulePrefixes = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> BlockedExePaths => (IReadOnlyCollection<string>)_blockedRulePrefixes.Keys;
 
-    public AppFirewallService()
-        : this(RunNetshProcessAsync, requireExistingFile: true)
+    public AppFirewallService(Action<IReadOnlyCollection<string>>? onBlockedAppsChanged = null)
+        : this(RunNetshProcessAsync, requireExistingFile: true, onBlockedAppsChanged)
     {
     }
 
-    public AppFirewallService(NetshCommandRunner commandRunner, bool requireExistingFile = false)
+    public AppFirewallService(
+        NetshCommandRunner commandRunner,
+        bool requireExistingFile = false,
+        Action<IReadOnlyCollection<string>>? onBlockedAppsChanged = null)
     {
         _commandRunner = commandRunner ?? throw new ArgumentNullException(nameof(commandRunner));
         _requireExistingFile = requireExistingFile;
+        _onBlockedAppsChanged = onBlockedAppsChanged;
+    }
+
+    public void SeedBlockedPaths(IEnumerable<string> exePaths)
+    {
+        foreach (string path in exePaths)
+        {
+            if (TryNormalizeExecutablePath(path, out string normalized, out _))
+            {
+                _blockedRulePrefixes[normalized] = BuildRulePrefix(normalized);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Queries Windows Firewall for existing FishyNet_Block_* rules so UI state stays in sync after app restarts.
+    /// </summary>
+    public async Task<int> HydrateExistingRulesAsync(CancellationToken ct = default)
+    {
+        (int exitCode, string output) = await _commandRunner(
+            ["advfirewall", "firewall", "show", "rule", "name=all", "verbose"],
+            ct).ConfigureAwait(false);
+
+        if (exitCode != 0 || string.IsNullOrWhiteSpace(output))
+        {
+            return 0;
+        }
+
+        int hydrated = 0;
+        bool inFishyNetRule = false;
+        string? currentRuleBase = null;
+
+        using var reader = new StringReader(output);
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            ReadOnlySpan<char> trimmed = line.AsSpan().Trim();
+            if (trimmed.IsEmpty)
+            {
+                inFishyNetRule = false;
+                currentRuleBase = null;
+                continue;
+            }
+
+            if (trimmed.StartsWith("Rule Name:", StringComparison.OrdinalIgnoreCase))
+            {
+                ReadOnlySpan<char> ruleName = trimmed["Rule Name:".Length..].Trim();
+                if (ruleName.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    inFishyNetRule = true;
+                    string nameStr = ruleName.ToString();
+                    if (nameStr.EndsWith("_Out", StringComparison.OrdinalIgnoreCase))
+                    {
+                        currentRuleBase = nameStr[..^4];
+                    }
+                    else if (nameStr.EndsWith("_In", StringComparison.OrdinalIgnoreCase))
+                    {
+                        currentRuleBase = nameStr[..^3];
+                    }
+                    else
+                    {
+                        currentRuleBase = nameStr;
+                    }
+                }
+                else
+                {
+                    inFishyNetRule = false;
+                    currentRuleBase = null;
+                }
+            }
+            else if (inFishyNetRule && trimmed.StartsWith("Program:", StringComparison.OrdinalIgnoreCase))
+            {
+                string rawProgram = trimmed["Program:".Length..].Trim().ToString();
+                if (TryNormalizeExecutablePath(rawProgram, out string normalized, out _))
+                {
+                    string ruleBase = string.IsNullOrEmpty(currentRuleBase)
+                        ? BuildRulePrefix(normalized)
+                        : currentRuleBase;
+                    if (_blockedRulePrefixes.TryAdd(normalized, ruleBase))
+                    {
+                        hydrated++;
+                    }
+                }
+            }
+        }
+
+        if (hydrated > 0)
+        {
+            _onBlockedAppsChanged?.Invoke(BlockedExePaths);
+        }
+
+        return hydrated;
     }
 
     public bool IsAppBlocked(string exePath)
@@ -130,6 +226,7 @@ public sealed class AppFirewallService : IAppFirewallController
         }
 
         _blockedRulePrefixes[normalizedPath] = ruleBase;
+        _onBlockedAppsChanged?.Invoke(BlockedExePaths);
         return new AppFirewallResult(true, ruleBase, $"Blocked {Path.GetFileName(normalizedPath)} via Windows Firewall.");
     }
 
@@ -148,6 +245,7 @@ public sealed class AppFirewallService : IAppFirewallController
         bool deletedIn = await DeleteRuleAsync($"{ruleBase}_In", ct).ConfigureAwait(false);
 
         _blockedRulePrefixes.TryRemove(normalizedPath, out _);
+        _onBlockedAppsChanged?.Invoke(BlockedExePaths);
 
         if (!deletedOut && !deletedIn)
         {
@@ -167,6 +265,7 @@ public sealed class AppFirewallService : IAppFirewallController
             if (await DeleteRuleAsync($"{kv.Value}_In", ct).ConfigureAwait(false)) removed++;
             _blockedRulePrefixes.TryRemove(kv.Key, out _);
         }
+        _onBlockedAppsChanged?.Invoke(BlockedExePaths);
         return removed;
     }
 

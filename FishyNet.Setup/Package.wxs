@@ -12,7 +12,7 @@
 
     <Icon Id="AppIcon" SourceFile="$(var.SetupDir)\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/FishyNet/FishyNet" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Nader7x/FishyNet" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="FishyNet" />
@@ -56,14 +56,37 @@
       </Component>
     </StandardDirectory>
 
+    <!-- Remove legacy HKLM Run key (UAC blocks elevated Run entries) and register an elevated Task Scheduler logon task -->
     <Component Id="StartupRegistryComponent" Directory="INSTALLFOLDER" Guid="E7B42D88-9A14-4C6B-A83D-7E9F21C04B19">
-      <RegistryValue Root="HKLM"
-                     Key="Software\Microsoft\Windows\CurrentVersion\Run"
-                     Name="FishyNet"
-                     Type="string"
-                     Value="&quot;[INSTALLFOLDER]FishyNet.exe&quot;"
+      <RemoveRegistryValue Root="HKLM"
+                           Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                           Name="FishyNet" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\FishyNet"
+                     Name="startup_task_registered"
+                     Type="integer"
+                     Value="1"
                      KeyPath="yes" />
     </Component>
+
+    <CustomAction Id="CreateStartupTask"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="[System64Folder]schtasks.exe /Create /TN &quot;FishyNet&quot; /TR &quot;\&quot;[INSTALLFOLDER]FishyNet.exe\&quot; --minimized&quot; /SC ONLOGON /RL HIGHEST /F"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <CustomAction Id="DeleteStartupTask"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="[System64Folder]schtasks.exe /Delete /TN &quot;FishyNet&quot; /F"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="CreateStartupTask" After="InstallFiles" Condition="&amp;StartupFeature=3" />
+      <Custom Action="DeleteStartupTask" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; OR &amp;StartupFeature=2" />
+    </InstallExecuteSequence>
 
     <Feature Id="MainFeature"
              Title="FishyNet Application"

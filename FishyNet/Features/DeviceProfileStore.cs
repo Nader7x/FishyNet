@@ -27,6 +27,14 @@ public sealed record BandwidthPresetProfile(
     int UploadCapKBps,
     bool BlockAll);
 
+public sealed class SavedSmartRuleState
+{
+    public string Name { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; }
+    public double LatencyThresholdMs { get; set; }
+    public int ThrottleCapKBps { get; set; }
+}
+
 public sealed class AppPreferences
 {
     public bool UseBitsPerSecond { get; set; }
@@ -42,6 +50,8 @@ public sealed class AppPreferences
     public int ThrottleAllUploadCapKBps { get; set; }
     public List<SavedDeviceProfile> Devices { get; set; } = [];
     public List<string> GlobalBlockedDomains { get; set; } = [];
+    public List<string> BlockedAppPaths { get; set; } = [];
+    public List<SavedSmartRuleState> SmartRules { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -120,6 +130,8 @@ public sealed class DeviceProfileStore
                         }
                         loaded.Devices ??= [];
                         loaded.GlobalBlockedDomains ??= [];
+                        loaded.BlockedAppPaths ??= [];
+                        loaded.SmartRules ??= [];
                         _preferences = loaded;
                     }
                 }

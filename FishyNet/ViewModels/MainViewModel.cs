@@ -150,7 +150,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         new("obsidian_cyan", "Obsidian Cyan", "#22D3EE", "#07090D"),
         new("graphite_mint", "Graphite Mint", "#10B981", "#08090B"),
         new("carbon_cobalt", "Carbon Cobalt", "#60A5FA", "#06070B"),
-        new("smoked_onyx", "Smoked Onyx", "#E4E4E7", "#08080A")
+        new("smoked_onyx", "Smoked Onyx", "#E4E4E7", "#08080A"),
+        new("midnight_violet", "Midnight Violet", "#A855F7", "#0A0714"),
+        new("amber_ember", "Amber Ember", "#F59E0B", "#0D0906"),
+        new("crimson_noir", "Crimson Noir", "#FB7185", "#0D0609"),
+        new("arctic_frost", "Arctic Frost", "#38BDF8", "#09121C")
     ];
 
     public event Action? RequestShowWindow;
@@ -274,7 +278,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _timelineStore = new TrafficTimelineStore();
-        _appFirewall = firewallController ?? new AppFirewallService();
+        if (firewallController is not null)
+        {
+            _appFirewall = firewallController;
+        }
+        else
+        {
+            var fw = new AppFirewallService(paths =>
+            {
+                _profileStore.Preferences.BlockedAppPaths = [.. paths];
+                _profileStore.Save();
+            });
+            fw.SeedBlockedPaths(_profileStore.Preferences.BlockedAppPaths);
+            _appFirewall = fw;
+            _ = Task.Run(() => fw.HydrateExistingRulesAsync(_backgroundCts.Token));
+        }
+
+        SmartSchedules.ApplySavedStates(_profileStore.Preferences.SmartRules);
         _appTracker = new AppTrafficTracker(
             socketTableProvider,
             metadataResolver,
@@ -392,12 +412,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (param is SmartScheduleRule rule)
             {
                 rule.IsEnabled = !rule.IsEnabled;
+                _profileStore.Preferences.SmartRules = SmartSchedules.ExportSavedStates();
+                _profileStore.Save();
                 StatusMessage = $"Rule '{rule.Name}' is now {(rule.IsEnabled ? "ENABLED" : "DISABLED")}.";
             }
         });
         ResetSmartRulesCommand = new RelayCommand(() =>
         {
             SmartSchedules.PopulateDefaultRules();
+            _profileStore.Preferences.SmartRules = SmartSchedules.ExportSavedStates();
+            _profileStore.Save();
             StatusMessage = "Reset smart schedules to built-in presets.";
         });
         MinimizeWindowCommand = new RelayCommand(() => RequestMinimize?.Invoke());
