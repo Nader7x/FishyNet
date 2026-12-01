@@ -22,6 +22,8 @@ public sealed class NetworkDevice
     private long _otherBytes;
     private long _dnsQueryCount;
     private long _droppedPacketsCount;
+    private long _ipv6Bytes;
+    private long _ipv6BypassBytes;
     private long _lastSeenUtcTicks;
     private int _pingRttMs = -1;
 
@@ -111,6 +113,40 @@ public sealed class NetworkDevice
     public long OtherBytes => Interlocked.Read(ref _otherBytes);
     public long DnsQueryCount => Interlocked.Read(ref _dnsQueryCount);
     public long DroppedPacketsCount => Interlocked.Read(ref _droppedPacketsCount);
+    public long Ipv6Bytes => Interlocked.Read(ref _ipv6Bytes);
+    public long Ipv6BypassBytes => Interlocked.Read(ref _ipv6BypassBytes);
+
+    /// <summary>
+    /// True when this device is currently throttled or blocked on IPv4 yet has transmitted/received
+    /// at least 8 KB over IPv6 (indicating traffic may be bypassing IPv4 ARP limits via IPv6).
+    /// </summary>
+    public bool HasIpv6BypassWarning =>
+        !IsLocalHost &&
+        !IsGateway &&
+        (IsBlocked || IsQuotaExceeded || DownloadCapKBps > 0 || UploadCapKBps > 0) &&
+        Interlocked.Read(ref _ipv6BypassBytes) >= 8192;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void RecordIpv6Packet(int bytes, bool isOutbound, ProtocolKind protocol)
+    {
+        if (bytes <= 0) return;
+
+        Interlocked.Add(ref _ipv6Bytes, bytes);
+        if (isOutbound)
+        {
+            RecordSentPacket(bytes, protocol);
+        }
+        else
+        {
+            RecordReceivedPacket(bytes, protocol);
+        }
+
+        if (!IsLocalHost && !IsGateway &&
+            (IsBlocked || IsQuotaExceeded || DownloadCapKBps > 0 || UploadCapKBps > 0))
+        {
+            Interlocked.Add(ref _ipv6BypassBytes, bytes);
+        }
+    }
 
     public IReadOnlyCollection<string> BlockedDomains => (IReadOnlyCollection<string>)_blockedDomains.Keys;
 

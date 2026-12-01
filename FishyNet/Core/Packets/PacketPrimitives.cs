@@ -278,6 +278,7 @@ public static class PacketPrimitives
     public const int WakeOnLanPayloadLength = 102;
     public const ushort EtherTypeIpv4 = 0x0800;
     public const ushort EtherTypeArp = 0x0806;
+    public const ushort EtherTypeIpv6 = 0x86DD;
     public const ushort ArpOpRequest = 1;
     public const ushort ArpOpReply = 2;
 
@@ -987,6 +988,384 @@ public static class PacketPrimitives
         if (charLen < 3) return false;
         domain = new string(charBuf.Slice(0, charLen));
         return true;
+    }
+
+    /// <summary>
+    /// Zero-allocation IPv6 Ethernet frame inspector (Ethernet 14B + IPv6 40B fixed header + up to 4 extension headers).
+    /// Extracts MACs, L4 protocol, ports, and payload bounds for telemetry and IPv6 throttle-bypass detection.
+    /// </summary>
+    public static bool TryInspectIpv6Packet(
+        ReadOnlySpan<byte> frame,
+        out MacAddress ethDest,
+        out MacAddress ethSrc,
+        out ProtocolKind protocol,
+        out byte ipProto,
+        out ushort srcPort,
+        out ushort dstPort,
+        out int l4PayloadOffset,
+        out int ipPacketEndOffset)
+    {
+        ethDest = MacAddress.Zero;
+        ethSrc = MacAddress.Zero;
+        protocol = ProtocolKind.Other;
+        ipProto = 0;
+        srcPort = 0;
+        dstPort = 0;
+        l4PayloadOffset = 0;
+        ipPacketEndOffset = 0;
+
+        if (frame.Length < 54) return false;
+        ushort etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(12, 2));
+        if (etherType != EtherTypeIpv6) return false;
+        if ((frame[14] >> 4) != 6) return false;
+
+        ushort payloadLen = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(18, 2));
+        ipPacketEndOffset = (54 + payloadLen <= frame.Length) ? 54 + payloadLen : frame.Length;
+
+        ethDest = MacAddress.FromBytes(frame.Slice(0, 6));
+        ethSrc = MacAddress.FromBytes(frame.Slice(6, 6));
+
+        byte nextHeader = frame[20];
+        int offset = 54;
+
+        // Walk standard IPv6 extension headers (Hop-by-Hop=0, Routing=43, Fragment=44, DestOpts=60)
+        for (int hop = 0; hop < 4; hop++)
+        {
+            if (nextHeader is 0 or 43 or 60)
+            {
+                if (offset + 2 > frame.Length) return false;
+                byte extNext = frame[offset];
+                int extLen = (frame[offset + 1] + 1) * 8;
+                if (offset + extLen > frame.Length) return false;
+                nextHeader = extNext;
+                offset += extLen;
+            }
+            else if (nextHeader == 44) // Fragment header (fixed 8 bytes)
+            {
+                if (offset + 8 > frame.Length) return false;
+                nextHeader = frame[offset];
+                offset += 8;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        ipProto = nextHeader;
+
+        switch (ipProto)
+        {
+            case 58: // ICMPv6
+                protocol = ProtocolKind.Icmp;
+                l4PayloadOffset = offset;
+                return true;
+
+            case 6: // TCP
+                if (frame.Length < offset + 20) return false;
+                int tcpHeaderLen = ((frame[offset + 12] >> 4) & 0x0F) * 4;
+                if (tcpHeaderLen < 20 || frame.Length < offset + tcpHeaderLen) return false;
+
+                protocol = ProtocolKind.Tcp;
+                srcPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset, 2));
+                dstPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+                if (srcPort is 80 or 443 or 8080 or 8443 || dstPort is 80 or 443 or 8080 or 8443)
+                {
+                    protocol = ProtocolKind.HttpTls;
+                }
+                l4PayloadOffset = offset + tcpHeaderLen;
+                if (l4PayloadOffset > ipPacketEndOffset) ipPacketEndOffset = frame.Length;
+                return true;
+
+            case 17: // UDP
+                if (frame.Length < offset + 8) return false;
+                protocol = ProtocolKind.Udp;
+                srcPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset, 2));
+                dstPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+                if (srcPort is 53 or 5353 || dstPort is 53 or 5353)
+                {
+                    protocol = ProtocolKind.Dns;
+                }
+                else if (srcPort == 443 || dstPort == 443)
+                {
+                    protocol = ProtocolKind.HttpTls;
+                }
+                l4PayloadOffset = offset + 8;
+                if (l4PayloadOffset > ipPacketEndOffset) ipPacketEndOffset = frame.Length;
+                return true;
+
+            default:
+                protocol = ProtocolKind.Other;
+                l4PayloadOffset = offset;
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// Passively extracts a device hostname and optional category hint from an mDNS (UDP 5353) packet.
+    /// Zero allocations when no useful .local hostname or service hint is present.
+    /// </summary>
+    public static bool TryExtractMdnsDiscovery(
+        ReadOnlySpan<byte> udpPayload,
+        out string? hostname,
+        out string? categoryHint)
+    {
+        hostname = null;
+        categoryHint = null;
+        if (udpPayload.Length < 14) return false;
+
+        ushort qdCount = BinaryPrimitives.ReadUInt16BigEndian(udpPayload.Slice(4, 2));
+        ushort anCount = BinaryPrimitives.ReadUInt16BigEndian(udpPayload.Slice(6, 2));
+        int pos = 12;
+        Span<char> nameBuf = stackalloc char[255];
+
+        // Inspect up to 4 questions for service hints or .local hostnames
+        int maxQ = Math.Min((int)qdCount, 4);
+        for (int i = 0; i < maxQ && pos < udpPayload.Length; i++)
+        {
+            if (!TryDecodeDnsNameSimple(udpPayload, ref pos, nameBuf, out int len)) return hostname is not null || categoryHint is not null;
+            if (pos + 4 > udpPayload.Length) break;
+            pos += 4; // QTYPE + QCLASS
+
+            InspectMdnsLabel(nameBuf.Slice(0, len), ref hostname, ref categoryHint);
+        }
+
+        // Inspect up to 6 answer records (where devices announce their own <hostname>.local A/AAAA/PTR)
+        int maxAn = Math.Min((int)anCount, 6);
+        for (int i = 0; i < maxAn && pos < udpPayload.Length; i++)
+        {
+            if (!TryDecodeDnsNameSimple(udpPayload, ref pos, nameBuf, out int len)) break;
+            if (pos + 10 > udpPayload.Length) break;
+            ushort rdLen = BinaryPrimitives.ReadUInt16BigEndian(udpPayload.Slice(pos + 8, 2));
+            pos += 10;
+
+            InspectMdnsLabel(nameBuf.Slice(0, len), ref hostname, ref categoryHint);
+
+            if (pos + rdLen > udpPayload.Length) break;
+            pos += rdLen;
+        }
+
+        return hostname is not null || categoryHint is not null;
+    }
+
+    private static void InspectMdnsLabel(ReadOnlySpan<char> fullName, ref string? hostname, ref string? categoryHint)
+    {
+        if (fullName.Length < 7 || !fullName.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (categoryHint is null)
+        {
+            if (fullName.Contains("_googlecast", StringComparison.OrdinalIgnoreCase) ||
+                fullName.Contains("_airplay", StringComparison.OrdinalIgnoreCase) ||
+                fullName.Contains("_raop", StringComparison.OrdinalIgnoreCase) ||
+                fullName.Contains("_spotify-connect", StringComparison.OrdinalIgnoreCase))
+            {
+                categoryHint = "Media/Console";
+            }
+            else if (fullName.Contains("_apple-mobdev", StringComparison.OrdinalIgnoreCase) ||
+                     fullName.Contains("_companion-link", StringComparison.OrdinalIgnoreCase))
+            {
+                categoryHint = "Mobile";
+            }
+            else if (fullName.Contains("_hap.", StringComparison.OrdinalIgnoreCase) ||
+                     fullName.Contains("_matter", StringComparison.OrdinalIgnoreCase))
+            {
+                categoryHint = "IoT";
+            }
+        }
+
+        // Plain host record: "<HostName>.local" (no leading '_' service label and no extra dots)
+        if (hostname is null && fullName[0] != '_')
+        {
+            ReadOnlySpan<char> stem = fullName[..^6]; // strip ".local"
+            if (stem.Length is >= 2 and <= 63 && stem.IndexOf('.') < 0 && !stem.StartsWith("localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                hostname = stem.ToString();
+            }
+        }
+    }
+
+    private static bool TryDecodeDnsNameSimple(ReadOnlySpan<byte> dns, ref int pos, Span<char> dest, out int written)
+    {
+        written = 0;
+        int cur = pos;
+        bool jumped = false;
+        int jumps = 0;
+
+        while (cur < dns.Length && jumps < 6)
+        {
+            byte len = dns[cur];
+            if (len == 0)
+            {
+                if (!jumped) pos = cur + 1;
+                return written > 0;
+            }
+
+            if ((len & 0xC0) == 0xC0)
+            {
+                if (cur + 1 >= dns.Length) return false;
+                int ptr = ((len & 0x3F) << 8) | dns[cur + 1];
+                if (ptr >= dns.Length) return false;
+                if (!jumped) pos = cur + 2;
+                cur = ptr;
+                jumped = true;
+                jumps++;
+                continue;
+            }
+
+            cur++;
+            if (len > 63 || cur + len > dns.Length) return false;
+
+            if (written > 0)
+            {
+                if (written >= dest.Length) return false;
+                dest[written++] = '.';
+            }
+
+            for (int i = 0; i < len; i++)
+            {
+                byte b = dns[cur++];
+                if (b is < 32 or > 126 || written >= dest.Length) return false;
+                dest[written++] = (char)b;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Passively decodes a Windows/SMB NetBIOS Name Service (UDP 137) RFC 1001 first-level encoded hostname.
+    /// Zero allocations when no valid workstation name is present.
+    /// </summary>
+    public static bool TryExtractNetBiosName(ReadOnlySpan<byte> udpPayload, out string netbiosName)
+    {
+        netbiosName = string.Empty;
+        // Minimum NBNS header (12B) + length byte (1B = 0x20) + 32 encoded bytes + null terminator (1B)
+        if (udpPayload.Length < 46) return false;
+        if (udpPayload[12] != 0x20) return false;
+
+        Span<char> decoded = stackalloc char[15];
+        int endLen = 0;
+
+        for (int i = 0; i < 15; i++)
+        {
+            byte hi = udpPayload[13 + (i * 2)];
+            byte lo = udpPayload[14 + (i * 2)];
+            if (hi is < (byte)'A' or > (byte)'P' || lo is < (byte)'A' or > (byte)'P')
+            {
+                return false;
+            }
+
+            byte ch = (byte)(((hi - 'A') << 4) | (lo - 'A'));
+            if (ch is < 32 or > 126) return false;
+            decoded[i] = (char)ch;
+            if (ch != ' ')
+            {
+                endLen = i + 1;
+            }
+        }
+
+        if (endLen < 2) return false;
+
+        // Ignore generic workgroup/browser probes like "*" or "__MSBROWSE__"
+        ReadOnlySpan<char> trimmed = decoded.Slice(0, endLen).Trim();
+        if (trimmed.Length < 2 || trimmed[0] == '*' || trimmed.Contains("MSBROWSE", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        netbiosName = trimmed.ToString();
+        return true;
+    }
+
+    /// <summary>
+    /// Passively inspects SSDP / UPnP (UDP 1900) announcements for smart TV, console, or IoT device hints.
+    /// </summary>
+    public static bool TryExtractSsdpHint(
+        ReadOnlySpan<byte> udpPayload,
+        out string? friendlyName,
+        out string? categoryHint)
+    {
+        friendlyName = null;
+        categoryHint = null;
+        if (udpPayload.Length < 24) return false;
+
+        // Quick ASCII check for NOTIFY or HTTP/1.1
+        if (!(udpPayload[0] == 'N' && udpPayload[1] == 'O') &&
+            !(udpPayload[0] == 'H' && udpPayload[1] == 'T'))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> span = udpPayload.Length > 512 ? udpPayload.Slice(0, 512) : udpPayload;
+        if (ContainsAsciiIgnoreCase(span, "PlayStation"u8) || ContainsAsciiIgnoreCase(span, "PS5"u8) || ContainsAsciiIgnoreCase(span, "PS4"u8))
+        {
+            friendlyName = "PlayStation";
+            categoryHint = "Media/Console";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "Xbox"u8))
+        {
+            friendlyName = "Xbox";
+            categoryHint = "Media/Console";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "Roku"u8))
+        {
+            friendlyName = "Roku";
+            categoryHint = "Media/Console";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "WebOS"u8) || ContainsAsciiIgnoreCase(span, "LG Electronics"u8))
+        {
+            friendlyName = "LG Smart TV";
+            categoryHint = "Media/Console";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "Samsung"u8) && ContainsAsciiIgnoreCase(span, "TV"u8))
+        {
+            friendlyName = "Samsung Smart TV";
+            categoryHint = "Media/Console";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "Sonos"u8))
+        {
+            friendlyName = "Sonos Speaker";
+            categoryHint = "IoT";
+            return true;
+        }
+        if (ContainsAsciiIgnoreCase(span, "Philips"u8) && ContainsAsciiIgnoreCase(span, "hue"u8))
+        {
+            friendlyName = "Philips Hue";
+            categoryHint = "IoT";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool ContainsAsciiIgnoreCase(ReadOnlySpan<byte> haystack, ReadOnlySpan<byte> needle)
+    {
+        if (needle.Length == 0 || haystack.Length < needle.Length) return false;
+        int limit = haystack.Length - needle.Length;
+        for (int i = 0; i <= limit; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < needle.Length; j++)
+            {
+                byte a = haystack[i + j];
+                byte b = needle[j];
+                if (a != b && (a | 0x20) != (b | 0x20))
+                {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return true;
+        }
+        return false;
     }
 
     /// <summary>

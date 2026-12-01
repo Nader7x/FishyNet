@@ -62,6 +62,7 @@ public sealed class DeviceViewModel : ObservableObject
     private int _lastFormattedDownCap = -1;
     private int _lastFormattedUpCap = -1;
     private bool _lastQuotaExceeded;
+    private bool _hasIpv6BypassWarning;
 
     public event Action<DeviceViewModel>? RuleModified;
     public event Action<DeviceViewModel>? BatchSelectionChanged;
@@ -656,6 +657,11 @@ public sealed class DeviceViewModel : ObservableObject
         long sessionBytes = Model.TotalSessionBytes;
         int rtt = Model.PingRttMs;
         bool quotaExceeded = Model.IsQuotaExceeded;
+        bool ipv6Bypass = Model.HasIpv6BypassWarning;
+        if (ipv6Bypass != _hasIpv6BypassWarning)
+        {
+            HasIpv6BypassWarning = ipv6Bypass;
+        }
         bool stateChanged = !_hasSampledOnce
             || !isIdle
             || sessionBytes != _lastSessionBytes
@@ -705,6 +711,22 @@ public sealed class DeviceViewModel : ObservableObject
 
         UpdateStatusBadge();
     }
+
+    public bool HasIpv6BypassWarning
+    {
+        get => _hasIpv6BypassWarning;
+        private set
+        {
+            if (SetProperty(ref _hasIpv6BypassWarning, value))
+            {
+                OnPropertyChanged(nameof(Ipv6BypassTooltip));
+            }
+        }
+    }
+
+    public string Ipv6BypassTooltip => _hasIpv6BypassWarning
+        ? $"IPv6 Bypass Detected: {BandwidthFormatter.FormatBytes(Model.Ipv6BypassBytes)} observed over IPv6 while IPv4 limit/block is active. Disable IPv6 on your router for strict enforcement."
+        : string.Empty;
 
     private void UpdateStatusBadge()
     {

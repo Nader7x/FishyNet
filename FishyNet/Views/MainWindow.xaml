@@ -713,10 +713,11 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Rounded Status Pill Badge -->
-                                            <DataGridTemplateColumn Header="State" Width="114" SortMemberPath="StatusBadgeText">
+                                            <!-- Rounded Status Pill Badge (+ optional IPv6 Bypass warning pill) -->
+                                            <DataGridTemplateColumn Header="State" Width="136" SortMemberPath="StatusBadgeText">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                         <Button Command="{Binding ToggleMonitoredCommand}"
                                                                 Style="{StaticResource TransparentBadgeButtonStyle}"
                                                                 HorizontalAlignment="Left"
@@ -782,6 +783,22 @@
                                                                 </TextBlock>
                                                             </Border>
                                                         </Button>
+                                                        <Border CornerRadius="8"
+                                                                Padding="5,2"
+                                                                Margin="4,0,0,0"
+                                                                Background="{DynamicResource WarnSurfaceBrush}"
+                                                                BorderBrush="{DynamicResource WarnAccentBrush}"
+                                                                BorderThickness="1"
+                                                                VerticalAlignment="Center"
+                                                                ToolTip="{Binding Ipv6BypassTooltip}"
+                                                                Visibility="{Binding HasIpv6BypassWarning, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="IPv6"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       FontSize="9.5"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="{DynamicResource WarnAccentBrush}" />
+                                                        </Border>
+                                                        </StackPanel>
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
@@ -2237,6 +2254,16 @@
                                    Foreground="{DynamicResource HealthyAccentBrush}"
                                    Margin="0,0,8,0"
                                    VerticalAlignment="Center" />
+                        <Button Content="{Binding AvailableUpdateText}"
+                                Command="{Binding OpenAvailableUpdateCommand}"
+                                Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource GlassChipButtonStyle}"
+                                Foreground="{DynamicResource ActiveAccentBrush}"
+                                Padding="8,2"
+                                FontSize="10.5"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                ToolTip="A newer FishyNet release is available on GitHub — click to open" />
                         <Button Content="Install Npcap"
                                 Command="{Binding InstallNpcapCommand}"
                                 Visibility="{Binding IsNpcapMissing, Converter={StaticResource BoolToVis}}"
@@ -2252,6 +2279,33 @@
                                   VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
+            </Border>
+
+            <!-- Floating Diagnostics Overlay (Toggle with Ctrl+Shift+D) -->
+            <Border Grid.Row="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,16,12"
+                    Padding="12,10"
+                    CornerRadius="12"
+                    Background="{DynamicResource TooltipBgBrush}"
+                    BorderBrush="{DynamicResource GlassSpecularRimBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsDiagnosticsOverlayVisible, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock Text="DIAGNOSTICS (Ctrl+Shift+D)"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource ActiveAccentBrush}" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding DiagnosticsSummaryText}"
+                               FontFamily="{StaticResource MonoFont}"
+                               FontSize="11"
+                               LineHeight="17"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

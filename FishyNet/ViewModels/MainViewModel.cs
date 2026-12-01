@@ -85,6 +85,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isScanning;
     private bool _isNpcapMissing;
     private bool _isInstallingNpcap;
+    private bool _hasAvailableUpdate;
+    private string _availableUpdateText = string.Empty;
+    private string _availableUpdateUrl = string.Empty;
+    private bool _isDiagnosticsOverlayVisible;
+    private string _diagnosticsSummaryText = string.Empty;
     private bool _useBitsPerSecond;
     private bool _closeToTray = true;
     private string _statusMessage = "Initializing packet engine...";
@@ -209,6 +214,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ExportDevicesCsvCommand { get; }
     public RelayCommand SetStatusFilterCommand { get; }
     public RelayCommand ClearSelectedDeviceCommand { get; }
+    public RelayCommand OpenAvailableUpdateCommand { get; }
+    public RelayCommand ToggleDiagnosticsOverlayCommand { get; }
 
     public RelayCommand ToggleGamingBoostCommand { get; }
     public RelayCommand ToggleMiniHudCommand { get; }
@@ -340,6 +347,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         ScanSubnetCommand = new RelayCommand(() => _ = ScanSubnetAsync());
         ClearSelectedDeviceCommand = new RelayCommand(() => SelectedDevice = null);
+        OpenAvailableUpdateCommand = new RelayCommand(ExecuteOpenAvailableUpdate);
+        ToggleDiagnosticsOverlayCommand = new RelayCommand(() =>
+        {
+            IsDiagnosticsOverlayVisible = !IsDiagnosticsOverlayVisible;
+            if (IsDiagnosticsOverlayVisible)
+            {
+                RefreshDiagnosticsOverlayText();
+            }
+        });
         ToggleRedirectionCommand = new RelayCommand(ToggleRedirection);
         ToggleUnitModeCommand = new RelayCommand(() => UseBitsPerSecond = !UseBitsPerSecond);
         MonitorAllCommand = new RelayCommand(ExecuteMonitorAll);
@@ -1024,6 +1040,74 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _protoDnsSummary, value);
     }
 
+    public bool HasAvailableUpdate
+    {
+        get => _hasAvailableUpdate;
+        private set => SetProperty(ref _hasAvailableUpdate, value);
+    }
+
+    public string AvailableUpdateText
+    {
+        get => _availableUpdateText;
+        private set => SetProperty(ref _availableUpdateText, value);
+    }
+
+    public bool IsDiagnosticsOverlayVisible
+    {
+        get => _isDiagnosticsOverlayVisible;
+        set => SetProperty(ref _isDiagnosticsOverlayVisible, value);
+    }
+
+    public string DiagnosticsSummaryText
+    {
+        get => _diagnosticsSummaryText;
+        private set => SetProperty(ref _diagnosticsSummaryText, value);
+    }
+
+    private void ExecuteOpenAvailableUpdate()
+    {
+        if (string.IsNullOrWhiteSpace(_availableUpdateUrl)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_availableUpdateUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Ignore shell open errors
+        }
+    }
+
+    private void RefreshDiagnosticsOverlayText()
+    {
+        if (_telemetry is null) return;
+        FishyNet.Core.Diagnostics.PerformanceSnapshot s = _telemetry.CaptureSnapshot();
+        DiagnosticsSummaryText =
+            $"Private: {s.PrivateMb:F1} MB  |  WS: {s.WorkingSetMb:F1} MB\n" +
+            $"GC Heap: {s.GcHeapMb:F1} MB  (Committed: {s.GcCommittedMb:F1} MB)\n" +
+            $"UI Tick: {s.LastTickUs:N0} µs  |  Flush: {s.LastFlushUs / 1000.0:F1} ms\n" +
+            $"Packets: {s.PacketsProcessed:N0}  |  Apps: {s.TrackedApps}  |  Web: {s.TrackedWebsites}";
+    }
+
+    private async Task CheckForUpdatesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(5000, ct).ConfigureAwait(false);
+            UpdateAvailability? update = await UpdateCheckerService.CheckForUpdateAsync(ct).ConfigureAwait(false);
+            if (update is null || _disposed) return;
+
+            _ = _uiDispatcher.InvokeAsync(() =>
+            {
+                _availableUpdateUrl = update.ReleaseUrl;
+                AvailableUpdateText = $"Update {update.LatestTag}";
+                HasAvailableUpdate = true;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     public void Initialize()
     {
         if (WpcapNative.IsDriverAvailable(out string version))
@@ -1053,6 +1137,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _trayService.Initialize();
+        _ = Task.Run(() => CheckForUpdatesAsync(_backgroundCts.Token));
         _trayService.RestoreRequested += () => RequestShowWindow?.Invoke();
         _trayService.ToggleRedirectionRequested += ToggleRedirection;
         _trayService.ScanSubnetRequested += () => _ = ScanSubnetAsync();
@@ -2311,6 +2396,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
 
             UpdateTotalSpeedTickerText();
+            if (_isDiagnosticsOverlayVisible)
+            {
+                RefreshDiagnosticsOverlayText();
+            }
         }
 
         // Sample App & Website Monitor + Time-Machine rings every tick

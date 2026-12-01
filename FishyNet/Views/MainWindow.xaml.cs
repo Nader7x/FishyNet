@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
+        PreviewKeyDown += OnWindowPreviewKeyDown;
         TryLoadWindowIcon();
         _viewModel = viewModel;
         DataContext = _viewModel;
@@ -248,6 +249,16 @@ public partial class MainWindow : Window
     private void OnDismissTopologyHudClicked(object sender, RoutedEventArgs e)
     {
         _viewModel.SelectedDevice = null;
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.D && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            _viewModel.ToggleDiagnosticsOverlayCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
     }
 
     private void CapTextBox_KeyDown(object sender, KeyEventArgs e)

@@ -459,9 +459,10 @@ public sealed class CaptureEngine : IDisposable
 
                 _ipHandleSnapLen = desiredSnapLen;
 
-                if (!WpcapNative.SetBpfFilter(_ipHandle, "ip"))
+                if (!WpcapNative.SetBpfFilter(_ipHandle, "ip or ip6") &&
+                    !WpcapNative.SetBpfFilter(_ipHandle, "ip"))
                 {
-                    error = "Failed to compile BPF 'ip' filter on adapter.";
+                    error = "Failed to compile BPF 'ip or ip6' filter on adapter.";
                     WpcapNative.pcap_close(_ipHandle);
                     _ipHandle = nint.Zero;
                     _ipHandleSnapLen = 0;
@@ -692,7 +693,115 @@ public sealed class CaptureEngine : IDisposable
             }
 
             var frame = new Span<byte>(data, capLen);
-            ProcessObservedIpv4Frame(frame, capLen, adapter, handle, allowForwarding: _isRedirecting);
+            ushort etherType = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(12, 2));
+            if (etherType == PacketPrimitives.EtherTypeIpv4)
+            {
+                ProcessObservedIpv4Frame(frame, capLen, adapter, handle, allowForwarding: _isRedirecting);
+            }
+            else if (etherType == PacketPrimitives.EtherTypeIpv6)
+            {
+                ProcessObservedIpv6Frame(frame, capLen, adapter);
+            }
+        }
+    }
+
+    internal void ProcessObservedIpv6Frame(
+        ReadOnlySpan<byte> frame,
+        int capLen,
+        NetworkAdapterInfo adapter)
+    {
+        Diagnostics.PerformanceTelemetry.Current?.RecordPacket();
+        if (!PacketPrimitives.TryInspectIpv6Packet(
+            frame,
+            out MacAddress ethDest,
+            out MacAddress ethSrc,
+            out ProtocolKind protocol,
+            out _,
+            out _,
+            out _,
+            out _,
+            out _))
+        {
+            return;
+        }
+
+        MacAddress localMac = adapter.LocalMac;
+
+        if (ethSrc == localMac)
+        {
+            _registry.GetLocalDevice()?.RecordIpv6Packet(capLen, isOutbound: true, protocol);
+            return;
+        }
+
+        if (ethDest == localMac)
+        {
+            _registry.GetLocalDevice()?.RecordIpv6Packet(capLen, isOutbound: false, protocol);
+            return;
+        }
+
+        NetworkDevice? srcDev = _registry.TryGetByMac(ethSrc);
+        if (srcDev is not null && !srcDev.IsGateway)
+        {
+            srcDev.RecordIpv6Packet(capLen, isOutbound: true, protocol);
+        }
+
+        NetworkDevice? dstDev = _registry.TryGetByMac(ethDest);
+        if (dstDev is not null && !dstDev.IsGateway && !ReferenceEquals(dstDev, srcDev))
+        {
+            dstDev.RecordIpv6Packet(capLen, isOutbound: false, protocol);
+        }
+    }
+
+    private void TryInspectPassiveDiscovery(
+        ReadOnlySpan<byte> frame,
+        int l4PayloadOffset,
+        int ipPacketEndOffset,
+        MacAddress ethSrc,
+        Ipv4Address ipSrc,
+        ushort dstPort)
+    {
+        if (l4PayloadOffset <= 0 || ipPacketEndOffset <= l4PayloadOffset) return;
+        NetworkDevice? dev = _registry.TryGetByMac(ethSrc) ?? _registry.TryGetByIp(ipSrc);
+        if (dev is null || dev.IsLocalHost) return;
+
+        bool needsHostname = string.IsNullOrWhiteSpace(dev.Hostname);
+        bool needsCategory = string.Equals(dev.DeviceCategory, "Device", StringComparison.OrdinalIgnoreCase);
+        if (!needsHostname && !needsCategory) return;
+
+        ReadOnlySpan<byte> payload = frame.Slice(l4PayloadOffset, ipPacketEndOffset - l4PayloadOffset);
+        string? discoveredName = null;
+        string? discoveredCategory = null;
+
+        if (dstPort == 5353)
+        {
+            PacketPrimitives.TryExtractMdnsDiscovery(payload, out discoveredName, out discoveredCategory);
+        }
+        else if (dstPort == 137)
+        {
+            if (PacketPrimitives.TryExtractNetBiosName(payload, out string nbName))
+            {
+                discoveredName = nbName;
+            }
+        }
+        else if (dstPort == 1900)
+        {
+            PacketPrimitives.TryExtractSsdpHint(payload, out discoveredName, out discoveredCategory);
+        }
+
+        bool changed = false;
+        if (needsHostname && !string.IsNullOrWhiteSpace(discoveredName))
+        {
+            dev.Hostname = discoveredName;
+            changed = true;
+        }
+        if (needsCategory && !string.IsNullOrWhiteSpace(discoveredCategory))
+        {
+            dev.DeviceCategory = discoveredCategory;
+            changed = true;
+        }
+        if (changed)
+        {
+            _registry.NotifyDeviceMetadataUpdated(dev);
         }
     }
 
@@ -718,6 +827,12 @@ public sealed class CaptureEngine : IDisposable
             out int ipPacketEndOffset))
         {
             return;
+        }
+
+        // Passive zero-config LAN device naming (mDNS 5353, NetBIOS-NS 137, SSDP 1900)
+        if (ipProto == 17 && (dstPort is 5353 or 137 or 1900))
+        {
+            TryInspectPassiveDiscovery(frame, l4PayloadOffset, ipPacketEndOffset, ethSrc, ipSrc, dstPort);
         }
 
         MacAddress localMac = adapter.LocalMac;
