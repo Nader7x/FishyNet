@@ -35,6 +35,7 @@ public sealed class NetworkDevice
     public MacAddress Mac { get; init; }
     public bool IsGateway { get; set; }
     public bool IsLocalHost { get; set; }
+    public bool IsTrusted { get; set; } = true;
 
     public string Hostname { get; set; } = string.Empty;
     public string Vendor { get; set; } = "Unknown Vendor";

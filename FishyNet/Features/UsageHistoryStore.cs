@@ -366,6 +366,29 @@ public sealed class UsageHistoryStore
         }
     }
 
+    public long GetNetworkTotalBytesInRange(DateOnly fromDate, DateOnly toDate)
+    {
+        if (toDate < fromDate) return 0L;
+
+        long total = 0;
+        lock (_sync)
+        {
+            foreach (DeviceHistoryLedgerEntry device in _doc.Devices)
+            {
+                foreach (DailyBucketRecord bucket in device.DailyBuckets)
+                {
+                    if (DateOnly.TryParseExact(bucket.Date, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly d) &&
+                        d >= fromDate && d <= toDate)
+                    {
+                        total += bucket.DownloadBytes + bucket.UploadBytes;
+                    }
+                }
+            }
+        }
+
+        return total;
+    }
+
     public UsageHistoryReport GetUsageReport(UsageTimeRange range, DateOnly? referenceDate = null)
     {
         DateOnly today = referenceDate ?? DateOnly.FromDateTime(DateTime.Now);

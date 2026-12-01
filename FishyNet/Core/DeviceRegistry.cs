@@ -161,6 +161,15 @@ public sealed class DeviceRegistry
         {
             if (!ip.IsZero)
             {
+                if (_byIp.TryGetValue(ip, out NetworkDevice? ipOwner) &&
+                    ipOwner.Mac != mac &&
+                    !ipOwner.Mac.IsZero &&
+                    !mac.IsZero &&
+                    !mac.IsBroadcast)
+                {
+                    RaiseArpAlertIfNotThrottled(ip, ipOwner.Mac, mac,
+                        $"IP Conflict / Possible MAC Spoofing: {ip} claimed by both {ipOwner.Mac} and {mac}.");
+                }
                 _byIp[ip] = newDevice;
             }
             _eventChannel.Writer.TryWrite(new NetworkEvent(NetworkEventKind.DeviceDiscovered, newDevice));

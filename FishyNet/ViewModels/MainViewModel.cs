@@ -56,6 +56,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly TrafficTimelineStore _timelineStore;
     private readonly AppMonitorHistoryStore _appHistoryStore;
     private readonly FishyNet.Core.Diagnostics.PerformanceTelemetry? _telemetry;
+    private readonly DnsBlocklistService _dnsBlocklists = new();
+    private readonly CompanionWebServer _companionWeb;
     private readonly IAppFirewallController _appFirewall;
     private readonly AppTrafficTracker _appTracker;
     private readonly WebsiteTrafficTracker _websiteTracker;
@@ -219,6 +221,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand OpenAvailableUpdateCommand { get; }
     public RelayCommand ToggleDiagnosticsOverlayCommand { get; }
     public RelayCommand RunBufferbloatProbeCommand { get; }
+    public RelayCommand ToggleCompanionWebCommand { get; }
+    public RelayCommand ExportSettingsBackupCommand { get; }
+    public RelayCommand ImportSettingsBackupCommand { get; }
+    public RelayCommand SaveDiagnosticsZipCommand { get; }
+    public DnsBlocklistService DnsBlocklists => _dnsBlocklists;
 
     public RelayCommand ToggleGamingBoostCommand { get; }
     public RelayCommand ToggleMiniHudCommand { get; }
@@ -305,6 +312,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         SmartSchedules.ApplySavedStates(_profileStore.Preferences.SmartRules);
+        _dnsBlocklists.SetEnabledPacks(_profileStore.Preferences.EnabledBlocklistPacks);
+        _companionWeb = new CompanionWebServer(
+            () => new CompanionStatusPayload(
+                UpdateCheckerService.GetCurrentVersion().ToString(),
+                _isRedirecting,
+                IsGamingBoostActive,
+                TotalDownloadText,
+                TotalUploadText,
+                OnlineDevicesCount,
+                ThrottledDevicesCount,
+                BlockedDevicesCount),
+            () => _uiDispatcher.InvokeAsync(() => ToggleGamingBoostCommand?.Execute(null)),
+            () => _uiDispatcher.InvokeAsync(() => ToggleRedirectionCommand?.Execute(null)));
         _appTracker = new AppTrafficTracker(
             socketTableProvider,
             metadataResolver,
@@ -360,6 +380,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         });
         RunBufferbloatProbeCommand = new RelayCommand(() => _ = RunBufferbloatProbeAsync(), () => !_isRunningBufferbloatProbe);
+        ToggleCompanionWebCommand = new RelayCommand(ExecuteToggleCompanionWeb);
+        ExportSettingsBackupCommand = new RelayCommand(ExecuteExportSettingsBackup);
+        ImportSettingsBackupCommand = new RelayCommand(ExecuteImportSettingsBackup);
+        SaveDiagnosticsZipCommand = new RelayCommand(ExecuteSaveDiagnosticsZip);
         ToggleRedirectionCommand = new RelayCommand(ToggleRedirection);
         ToggleUnitModeCommand = new RelayCommand(() => UseBitsPerSecond = !UseBitsPerSecond);
         MonitorAllCommand = new RelayCommand(ExecuteMonitorAll);
@@ -2522,6 +2546,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         NetworkDevice? dev = _registry.TryGetByIp(deviceIp);
         if (dev is not null && dev.IsDomainBlocked(domain))
         {
+            _dnsBlocklists.RecordBlockedQuery();
+            return true;
+        }
+
+        if (_dnsBlocklists.TryCheckBlocked(domain, out _))
+        {
+            _dnsBlocklists.RecordBlockedQuery();
             return true;
         }
 
@@ -2742,6 +2773,80 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void ExecuteToggleCompanionWeb()
+    {
+        if (_companionWeb.IsRunning)
+        {
+            _companionWeb.Stop();
+            StatusMessage = "Companion Web HUD stopped.";
+            return;
+        }
+
+        if (_companionWeb.Start(9473, out string? error))
+        {
+            StatusMessage = $"Companion Web HUD live at {_companionWeb.ListenUrl} (PIN: {_companionWeb.AccessPin})";
+        }
+        else
+        {
+            StatusMessage = $"Could not start Companion Web HUD: {error}";
+        }
+    }
+
+    private void ExecuteExportSettingsBackup()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export FishyNet Settings Backup",
+            Filter = "JSON Backup (*.json)|*.json",
+            FileName = $"fishynet-backup-{DateTime.Now:yyyyMMdd}.json"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            _profileStore.Preferences.EnabledBlocklistPacks = [.. _dnsBlocklists.EnabledPackIds];
+            SettingsBackupService.ExportSettingsBackup(_profileStore.Preferences, dialog.FileName);
+            StatusMessage = $"Settings backup saved to {Path.GetFileName(dialog.FileName)}.";
+        }
+    }
+
+    private void ExecuteImportSettingsBackup()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import FishyNet Settings Backup",
+            Filter = "JSON Backup (*.json)|*.json"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            AppPreferences? imported = SettingsBackupService.ImportSettingsBackup(dialog.FileName);
+            if (imported is not null)
+            {
+                _profileStore.ReplacePreferences(imported);
+                _dnsBlocklists.SetEnabledPacks(imported.EnabledBlocklistPacks);
+                SmartSchedules.ApplySavedStates(imported.SmartRules);
+                StatusMessage = $"Imported settings backup from {Path.GetFileName(dialog.FileName)}.";
+            }
+        }
+    }
+
+    private void ExecuteSaveDiagnosticsZip()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save FishyNet Diagnostics Zip",
+            Filter = "ZIP Archive (*.zip)|*.zip",
+            FileName = $"fishynet-diagnostics-{DateTime.Now:yyyyMMdd-HHmm}.zip"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            SettingsBackupService.CreateDiagnosticsZip(
+                dialog.FileName,
+                _telemetry?.CaptureSnapshot(),
+                DriverStatusText,
+                SelectedAdapter?.Name ?? "None");
+            StatusMessage = $"Diagnostics bundle saved to {Path.GetFileName(dialog.FileName)}.";
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -2783,6 +2888,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _engine.UnregisterTelemetryObserver(_appTracker);
         _engine.UnregisterTelemetryObserver(_websiteTracker);
         _engine.Dispose();
+        _companionWeb.Dispose();
         _trayService.Dispose();
         _telemetry?.Dispose();
     }

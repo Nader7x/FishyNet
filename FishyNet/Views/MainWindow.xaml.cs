@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private MiniHudWindow? _miniHudWindow;
+    private readonly GlobalHotkeyService _globalHotkeys = new();
     private bool _isExplicitExit;
     private bool _hasShownTrayNotice;
     private bool _backdropEventsHooked;
@@ -172,6 +173,10 @@ public partial class MainWindow : Window
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
+        _globalHotkeys.GamingBoostRequested += () => _viewModel.ToggleGamingBoostCommand.Execute(null);
+        _globalHotkeys.MiniHudToggleRequested += () => _viewModel.ToggleMiniHudCommand.Execute(null);
+        _globalHotkeys.RedirectionToggleRequested += () => _viewModel.ToggleRedirectionCommand.Execute(null);
+        _globalHotkeys.Attach(this);
         _viewModel.Initialize();
     }
 
@@ -211,6 +216,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _globalHotkeys.Dispose();
         UnhookBackdropEvents();
         base.OnClosed(e);
     }

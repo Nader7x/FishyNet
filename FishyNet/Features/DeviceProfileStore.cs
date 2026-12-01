@@ -18,6 +18,7 @@ public sealed class SavedDeviceProfile
     public long DailyQuotaMB { get; set; }
     public int QuotaFallbackDownloadKBps { get; set; }
     public int QuotaFallbackUploadKBps { get; set; }
+    public bool IsTrusted { get; set; } = true;
     public List<string> BlockedDomains { get; set; } = [];
 }
 
@@ -54,6 +55,11 @@ public sealed class AppPreferences
     public List<string> GlobalBlockedDomains { get; set; } = [];
     public List<string> BlockedAppPaths { get; set; } = [];
     public List<SavedSmartRuleState> SmartRules { get; set; } = [];
+    public List<string> EnabledBlocklistPacks { get; set; } = [];
+    public bool IntruderGuardEnabled { get; set; }
+    public int IntruderGuestCapKBps { get; set; }
+    public int IspBillingCycleStartDay { get; set; } = 1;
+    public int IspMonthlyCapGB { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -134,6 +140,7 @@ public sealed class DeviceProfileStore
                         loaded.GlobalBlockedDomains ??= [];
                         loaded.BlockedAppPaths ??= [];
                         loaded.SmartRules ??= [];
+                        loaded.EnabledBlocklistPacks ??= [];
                         _preferences = loaded;
                     }
                 }
@@ -142,6 +149,20 @@ public sealed class DeviceProfileStore
             {
                 _preferences = new AppPreferences();
             }
+        }
+    }
+
+    public void ReplacePreferences(AppPreferences imported)
+    {
+        lock (_sync)
+        {
+            imported.Devices ??= [];
+            imported.GlobalBlockedDomains ??= [];
+            imported.BlockedAppPaths ??= [];
+            imported.SmartRules ??= [];
+            imported.EnabledBlocklistPacks ??= [];
+            _preferences = imported;
+            SaveLocked();
         }
     }
 
@@ -179,6 +200,7 @@ public sealed class DeviceProfileStore
                 device.DailyQuotaBytes = saved.DailyQuotaMB * 1024L * 1024L;
                 device.QuotaFallbackDownloadKBps = saved.QuotaFallbackDownloadKBps;
                 device.QuotaFallbackUploadKBps = saved.QuotaFallbackUploadKBps;
+                device.IsTrusted = saved.IsTrusted;
                 device.SetBlockedDomains(saved.BlockedDomains.Concat(_preferences.GlobalBlockedDomains));
             }
             else if (_preferences.GlobalBlockedDomains.Count > 0)
@@ -252,6 +274,7 @@ public sealed class DeviceProfileStore
         existing.DailyQuotaMB = device.DailyQuotaBytes / (1024L * 1024L);
         existing.QuotaFallbackDownloadKBps = device.QuotaFallbackDownloadKBps;
         existing.QuotaFallbackUploadKBps = device.QuotaFallbackUploadKBps;
+        existing.IsTrusted = device.IsTrusted;
         existing.BlockedDomains = [.. device.BlockedDomains];
     }
 
