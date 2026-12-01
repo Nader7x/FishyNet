@@ -94,6 +94,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _diagnosticsSummaryText = string.Empty;
     private bool _isRunningBufferbloatProbe;
     private string _bufferbloatSummaryText = string.Empty;
+    private string _miniHudTopActiveText = "Idle";
     private bool _useBitsPerSecond;
     private bool _closeToTray = true;
     private string _statusMessage = "Initializing packet engine...";
@@ -1108,6 +1109,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _bufferbloatSummaryText;
         private set => SetProperty(ref _bufferbloatSummaryText, value);
+    }
+
+    public string MiniHudTopActiveText
+    {
+        get => _miniHudTopActiveText;
+        private set => SetProperty(ref _miniHudTopActiveText, value);
     }
 
     private async Task RunBufferbloatProbeAsync()
@@ -2483,6 +2490,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         long timelineRxBytes = Math.Max(tickRxDeltaBytes, appSnapshot.TotalDownloadBps);
         long timelineTxBytes = Math.Max(tickTxDeltaBytes, appSnapshot.TotalUploadBps);
         _timelineStore.RecordFromSnapshots(timelineRxBytes, timelineTxBytes, appSnapshot, sampleUtc);
+
+        if (_isMiniHudActive)
+        {
+            AppTrafficEntry? topApp = null;
+            long topAppBps = 0;
+            foreach (AppTrafficEntry app in appSnapshot.Applications)
+            {
+                long bps = app.DownloadBps + app.UploadBps;
+                if (bps > topAppBps)
+                {
+                    topAppBps = bps;
+                    topApp = app;
+                }
+            }
+
+            if (topApp is not null && topAppBps >= 512)
+            {
+                string shortName = topApp.DisplayName.Length > 16 ? topApp.DisplayName[..16] + "…" : topApp.DisplayName;
+                MiniHudTopActiveText = $"{shortName} ({BandwidthFormatter.FormatRate(topAppBps, _useBitsPerSecond)})";
+            }
+            else
+            {
+                MiniHudTopActiveText = "Idle";
+            }
+        }
 
         if (uiVisible)
         {

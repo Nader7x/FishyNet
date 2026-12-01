@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using FishyNet.Core.Native;
 using FishyNet.Themes;
 using FishyNet.ViewModels;
@@ -10,7 +12,17 @@ namespace FishyNet.Views;
 
 public partial class MiniHudWindow : Window
 {
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
+
     private readonly MainViewModel _viewModel;
+    private bool _isClickThroughLocked;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
 
     public MiniHudWindow(MainViewModel viewModel)
     {
@@ -81,10 +93,30 @@ public partial class MiniHudWindow : Window
 
     private void OnHeaderMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed)
+        if (!_isClickThroughLocked && e.ButtonState == MouseButtonState.Pressed)
         {
             DragMove();
         }
+    }
+
+    private void OnToggleClickThroughClicked(object sender, RoutedEventArgs e)
+    {
+        SetClickThrough(!_isClickThroughLocked);
+    }
+
+    public void SetClickThrough(bool enabled)
+    {
+        _isClickThroughLocked = enabled;
+        nint hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != nint.Zero)
+        {
+            int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+            exStyle = enabled ? (exStyle | WS_EX_TRANSPARENT) : (exStyle & ~WS_EX_TRANSPARENT);
+            _ = SetWindowLong(hwnd, GWL_EXSTYLE, exStyle);
+        }
+
+        Opacity = enabled ? 0.78 : 1.0;
+        LockButton.Content = enabled ? "LOCKED" : "LOCK";
     }
 
     protected override void OnClosing(CancelEventArgs e)
