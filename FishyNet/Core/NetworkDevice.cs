@@ -29,7 +29,7 @@ public sealed class NetworkDevice
 
     private TokenBucketLimiter _downloadBucket;
     private TokenBucketLimiter _uploadBucket;
-    private readonly ConcurrentDictionary<string, byte> _blockedDomains = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DomainMatcher _blockedDomains = new();
 
     public Ipv4Address Ip { get; set; }
     public MacAddress Mac { get; init; }
@@ -162,59 +162,15 @@ public sealed class NetworkDevice
         }
     }
 
-    public IReadOnlyCollection<string> BlockedDomains => (IReadOnlyCollection<string>)_blockedDomains.Keys;
+    public IReadOnlyCollection<string> BlockedDomains => _blockedDomains.Rules;
 
-    public void SetBlockedDomains(IEnumerable<string> domains)
-    {
-        _blockedDomains.Clear();
-        foreach (string d in domains)
-        {
-            string trimmed = d.Trim().TrimStart('*').TrimStart('.');
-            if (!string.IsNullOrWhiteSpace(trimmed))
-            {
-                _blockedDomains[trimmed] = 1;
-            }
-        }
-    }
+    public void SetBlockedDomains(IEnumerable<string> domains) => _blockedDomains.SetRules(domains);
 
-    public void AddBlockedDomain(string domain)
-    {
-        string trimmed = domain.Trim().TrimStart('*').TrimStart('.');
-        if (!string.IsNullOrWhiteSpace(trimmed))
-        {
-            _blockedDomains[trimmed] = 1;
-        }
-    }
+    public void AddBlockedDomain(string domain) => _blockedDomains.Add(domain);
 
-    public void RemoveBlockedDomain(string domain)
-    {
-        string trimmed = domain.Trim().TrimStart('*').TrimStart('.');
-        _blockedDomains.TryRemove(trimmed, out _);
-    }
+    public void RemoveBlockedDomain(string domain) => _blockedDomains.Remove(domain);
 
-    public bool IsDomainBlocked(string queriedDomain)
-    {
-        if (_blockedDomains.IsEmpty || string.IsNullOrEmpty(queriedDomain))
-        {
-            return false;
-        }
-
-        if (_blockedDomains.ContainsKey(queriedDomain))
-        {
-            return true;
-        }
-
-        foreach (string rule in _blockedDomains.Keys)
-        {
-            if (queriedDomain.EndsWith(rule, StringComparison.OrdinalIgnoreCase) &&
-                (queriedDomain.Length == rule.Length || queriedDomain[^(rule.Length + 1)] == '.'))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public bool IsDomainBlocked(string queriedDomain) => _blockedDomains.IsMatch(queriedDomain);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void TouchLastSeen()

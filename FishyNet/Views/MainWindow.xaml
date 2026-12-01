@@ -1463,6 +1463,27 @@
                                                         Content="Reset" />
                                             </Grid>
 
+                                            <TextBlock Text="Quota Fallback DL / UL (KB/s, 0 = hard block)" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2" />
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Style="{StaticResource DarkTextBoxStyle}"
+                                                         Text="{Binding QuotaFallbackDownloadKBps, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsEnabled="{Binding CanThrottle}"
+                                                         FontFamily="{StaticResource MonoFont}"
+                                                         ToolTip="Fallback download speed in KB/s when daily quota is exceeded (0 = hard block)" />
+                                                <TextBox Grid.Column="2"
+                                                         Style="{StaticResource DarkTextBoxStyle}"
+                                                         Text="{Binding QuotaFallbackUploadKBps, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsEnabled="{Binding CanThrottle}"
+                                                         FontFamily="{StaticResource MonoFont}"
+                                                         ToolTip="Fallback upload speed in KB/s when daily quota is exceeded (0 = hard block)" />
+                                            </Grid>
+
                                             <ItemsControl ItemsSource="{Binding DataContext.Presets, RelativeSource={RelativeSource AncestorType=Window}}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
@@ -1608,6 +1629,11 @@
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource GlassChipButtonStyle}"
+                                            Content="Bufferbloat Test"
+                                            Command="{Binding RunBufferbloatProbeCommand}"
+                                            Margin="0,0,6,0"
+                                            ToolTip="Measure LAN Gateway vs WAN (1.1.1.1) latency, jitter, and recommended Gaming Guard threshold" />
                                     <Button Style="{StaticResource GlassChipButtonStyle}"
                                             Content="Clear Node"
                                             Command="{Binding ClearSelectedDeviceCommand}"

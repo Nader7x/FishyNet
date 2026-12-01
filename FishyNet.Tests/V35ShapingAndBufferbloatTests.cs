@@ -76,4 +76,34 @@ public sealed class V35ShapingAndBufferbloatTests
         Assert.True(bloated.WanLossPct > 0);
         Assert.True(bloated.WanJitterMs > 50);
     }
+
+    [Fact]
+    public void DomainMatcher_SuffixTrieMatchesSubdomainsWithZeroAllocations()
+    {
+        var matcher = new DomainMatcher();
+        matcher.SetRules(["*.doubleclick.net", "ads.example.com", "tracker.io."]);
+
+        Assert.True(matcher.IsMatch("doubleclick.net"));
+        Assert.True(matcher.IsMatch("ad.g.doubleclick.net"));
+        Assert.True(matcher.IsMatch("sub.ads.example.com."));
+        Assert.True(matcher.IsMatch("TRACKER.IO"));
+
+        // Must NOT match partial label suffixes
+        Assert.False(matcher.IsMatch("notdoubleclick.net"));
+        Assert.False(matcher.IsMatch("myads.example.com"));
+        Assert.False(matcher.IsMatch("example.com"));
+
+        // Zero-allocation hot-path check
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++)
+        {
+            matcher.IsMatch("ad.g.doubleclick.net");
+            matcher.IsMatch("www.github.com");
+        }
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, after - before);
+
+        matcher.Remove("ads.example.com");
+        Assert.False(matcher.IsMatch("sub.ads.example.com"));
+    }
 }

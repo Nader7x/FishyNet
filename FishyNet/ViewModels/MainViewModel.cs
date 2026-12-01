@@ -90,6 +90,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _availableUpdateUrl = string.Empty;
     private bool _isDiagnosticsOverlayVisible;
     private string _diagnosticsSummaryText = string.Empty;
+    private bool _isRunningBufferbloatProbe;
+    private string _bufferbloatSummaryText = string.Empty;
     private bool _useBitsPerSecond;
     private bool _closeToTray = true;
     private string _statusMessage = "Initializing packet engine...";
@@ -216,6 +218,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ClearSelectedDeviceCommand { get; }
     public RelayCommand OpenAvailableUpdateCommand { get; }
     public RelayCommand ToggleDiagnosticsOverlayCommand { get; }
+    public RelayCommand RunBufferbloatProbeCommand { get; }
 
     public RelayCommand ToggleGamingBoostCommand { get; }
     public RelayCommand ToggleMiniHudCommand { get; }
@@ -356,6 +359,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 RefreshDiagnosticsOverlayText();
             }
         });
+        RunBufferbloatProbeCommand = new RelayCommand(() => _ = RunBufferbloatProbeAsync(), () => !_isRunningBufferbloatProbe);
         ToggleRedirectionCommand = new RelayCommand(ToggleRedirection);
         ToggleUnitModeCommand = new RelayCommand(() => UseBitsPerSecond = !UseBitsPerSecond);
         MonitorAllCommand = new RelayCommand(ExecuteMonitorAll);
@@ -1062,6 +1066,51 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _diagnosticsSummaryText;
         private set => SetProperty(ref _diagnosticsSummaryText, value);
+    }
+
+    public bool IsRunningBufferbloatProbe
+    {
+        get => _isRunningBufferbloatProbe;
+        private set
+        {
+            if (SetProperty(ref _isRunningBufferbloatProbe, value))
+            {
+                RunBufferbloatProbeCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string BufferbloatSummaryText
+    {
+        get => _bufferbloatSummaryText;
+        private set => SetProperty(ref _bufferbloatSummaryText, value);
+    }
+
+    private async Task RunBufferbloatProbeAsync()
+    {
+        if (_isRunningBufferbloatProbe) return;
+        IsRunningBufferbloatProbe = true;
+        BufferbloatSummaryText = "Running Gateway vs WAN (1.1.1.1) latency & jitter probe...";
+        StatusMessage = BufferbloatSummaryText;
+
+        try
+        {
+            BufferbloatReport report = await NetworkToolsService.RunBufferbloatProbeAsync(
+                _registry.GatewayIp, sampleCount: 8, _backgroundCts.Token).ConfigureAwait(false);
+
+            _ = _uiDispatcher.InvokeAsync(() =>
+            {
+                BufferbloatSummaryText = report.SummaryText;
+                StatusMessage = report.SummaryText;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _ = _uiDispatcher.InvokeAsync(() => IsRunningBufferbloatProbe = false);
+        }
     }
 
     private void ExecuteOpenAvailableUpdate()

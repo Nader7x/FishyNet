@@ -49,6 +49,8 @@ public sealed class DeviceViewModel : ObservableObject
     private bool _isBlocked;
     private bool _isSpoofed;
     private long _dailyQuotaMB;
+    private int _quotaFallbackDownloadKBps;
+    private int _quotaFallbackUploadKBps;
     private bool _isBatchSelected;
 
     private IReadOnlyList<double> _sparklineSnapshot = Array.Empty<double>();
@@ -87,6 +89,8 @@ public sealed class DeviceViewModel : ObservableObject
         _isBlocked = model.IsBlocked;
         _isSpoofed = model.IsSpoofed;
         _dailyQuotaMB = model.DailyQuotaBytes / (1024L * 1024L);
+        _quotaFallbackDownloadKBps = model.QuotaFallbackDownloadKBps;
+        _quotaFallbackUploadKBps = model.QuotaFallbackUploadKBps;
 
         ToggleMonitoredCommand = new RelayCommand(
             () => IsSpoofed = !IsSpoofed,
@@ -548,6 +552,34 @@ public sealed class DeviceViewModel : ObservableObject
                     Model.IsQuotaExceeded = false;
                 }
                 UpdateStatusBadge();
+                RuleModified?.Invoke(this);
+            }
+        }
+    }
+
+    public int QuotaFallbackDownloadKBps
+    {
+        get => _quotaFallbackDownloadKBps;
+        set
+        {
+            int clamped = Math.Max(0, value);
+            if (SetProperty(ref _quotaFallbackDownloadKBps, clamped))
+            {
+                Model.QuotaFallbackDownloadKBps = clamped;
+                RuleModified?.Invoke(this);
+            }
+        }
+    }
+
+    public int QuotaFallbackUploadKBps
+    {
+        get => _quotaFallbackUploadKBps;
+        set
+        {
+            int clamped = Math.Max(0, value);
+            if (SetProperty(ref _quotaFallbackUploadKBps, clamped))
+            {
+                Model.QuotaFallbackUploadKBps = clamped;
                 RuleModified?.Invoke(this);
             }
         }
