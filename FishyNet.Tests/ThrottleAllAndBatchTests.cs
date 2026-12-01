@@ -432,11 +432,15 @@ public sealed class ThrottleAllAndBatchTests : IDisposable
         using var vm = new MainViewModel(store);
 
         Assert.Equal("obsidian_cyan", vm.ThemePaletteId);
-        Assert.Equal(4, vm.AvailableThemePalettes.Count);
+        Assert.Equal(8, vm.AvailableThemePalettes.Count);
         Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "obsidian_cyan");
         Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "graphite_mint");
         Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "carbon_cobalt");
         Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "smoked_onyx");
+        Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "midnight_violet");
+        Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "amber_ember");
+        Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "crimson_noir");
+        Assert.Contains(vm.AvailableThemePalettes, p => p.Id == "arctic_frost");
 
         string? requestedPalette = null;
         vm.ThemePaletteRequested += id => requestedPalette = id;

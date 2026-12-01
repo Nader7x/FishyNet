@@ -10,19 +10,19 @@
          ========================================================================= -->
 
     <!-- Core Frosted Glass & Backdrop Tokens -->
-    <Color x:Key="WindowBackdropColor">#D907090D</Color>
+    <Color x:Key="WindowBackdropColor">#6B07090D</Color>
     <Color x:Key="WindowSolidFallbackColor">#FF07090D</Color>
-    <Color x:Key="GlassPrimaryColor">#A60D1017</Color>
-    <Color x:Key="GlassElevatedColor">#BF141822</Color>
-    <Color x:Key="GlassHoverColor">#CC1D2332</Color>
-    <Color x:Key="SpecularTopLeftColor">#38E0F2FE</Color>
-    <Color x:Key="BorderEdgeColor">#24FFFFFF</Color>
-    <Color x:Key="SubtleBorderColor">#16FFFFFF</Color>
-    <Color x:Key="ControlFillColor">#99080A0F</Color>
-    <Color x:Key="RowHoverColor">#221D2332</Color>
-    <Color x:Key="RowSelectedColor">#2E22D3EE</Color>
+    <Color x:Key="GlassPrimaryColor">#420D1017</Color>
+    <Color x:Key="GlassElevatedColor">#61141822</Color>
+    <Color x:Key="GlassHoverColor">#781D2332</Color>
+    <Color x:Key="SpecularTopLeftColor">#5CE0F2FE</Color>
+    <Color x:Key="BorderEdgeColor">#30FFFFFF</Color>
+    <Color x:Key="SubtleBorderColor">#1CFFFFFF</Color>
+    <Color x:Key="ControlFillColor">#42080A0F</Color>
+    <Color x:Key="RowHoverColor">#261D2332</Color>
+    <Color x:Key="RowSelectedColor">#3622D3EE</Color>
     <Color x:Key="DataGridGridLineColor">#12FFFFFF</Color>
-    <Color x:Key="TooltipBgColor">#EB0B0F17</Color>
+    <Color x:Key="TooltipBgColor">#D90B0F17</Color>
 
     <!-- Accent & Semantic Colors -->
     <Color x:Key="ActiveAccentColor">#FF22D3EE</Color>
@@ -42,13 +42,13 @@
     <Color x:Key="WebMonitorColor">#FF60A5FA</Color>
 
     <!-- Legacy Color Aliases (Preserved for MainWindow.xaml compatibility) -->
-    <Color x:Key="CanvasBgColor">#D907090D</Color>
-    <Color x:Key="SurfaceBgColor">#A60D1017</Color>
-    <Color x:Key="SubtleBgColor">#B80A0D13</Color>
-    <Color x:Key="ElevatedBgColor">#BF141822</Color>
-    <Color x:Key="HoverBgColor">#CC1D2332</Color>
-    <Color x:Key="BorderColor">#16FFFFFF</Color>
-    <Color x:Key="BorderActiveColor">#24FFFFFF</Color>
+    <Color x:Key="CanvasBgColor">#6B07090D</Color>
+    <Color x:Key="SurfaceBgColor">#420D1017</Color>
+    <Color x:Key="SubtleBgColor">#4A0A0D13</Color>
+    <Color x:Key="ElevatedBgColor">#61141822</Color>
+    <Color x:Key="HoverBgColor">#781D2332</Color>
+    <Color x:Key="BorderColor">#1CFFFFFF</Color>
+    <Color x:Key="BorderActiveColor">#30FFFFFF</Color>
     <Color x:Key="AccentEmeraldColor">#FF34D399</Color>
     <Color x:Key="AccentSkyColor">#FF38BDF8</Color>
     <Color x:Key="AccentVioletColor">#FFA78BFA</Color>
@@ -60,18 +60,18 @@
     <SolidColorBrush x:Key="WindowSolidFallbackBrush" Color="{StaticResource WindowSolidFallbackColor}" po:Freeze="True" />
 
     <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#B3111620" Offset="0.0" />
-        <GradientStop Color="#A60D1017" Offset="1.0" />
+        <GradientStop Color="#4D131926" Offset="0.0" />
+        <GradientStop Color="#380D1017" Offset="1.0" />
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#C9191F2C" Offset="0.0" />
-        <GradientStop Color="#BF141822" Offset="1.0" />
+        <GradientStop Color="#6E1B2333" Offset="0.0" />
+        <GradientStop Color="#58141822" Offset="1.0" />
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#D4232B3D" Offset="0.0" />
-        <GradientStop Color="#CC1D2332" Offset="1.0" />
+        <GradientStop Color="#85252F44" Offset="0.0" />
+        <GradientStop Color="#701D2332" Offset="1.0" />
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="GlassSpecularRimBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">

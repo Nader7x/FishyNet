@@ -19,7 +19,11 @@ public static class ThemeManager
         ["obsidian_cyan"] = "ObsidianCyan.xaml",
         ["graphite_mint"] = "GraphiteMint.xaml",
         ["carbon_cobalt"] = "CarbonCobalt.xaml",
-        ["smoked_onyx"] = "SmokedOnyx.xaml"
+        ["smoked_onyx"] = "SmokedOnyx.xaml",
+        ["midnight_violet"] = "MidnightViolet.xaml",
+        ["amber_ember"] = "AmberEmber.xaml",
+        ["crimson_noir"] = "CrimsonNoir.xaml",
+        ["arctic_frost"] = "ArcticFrost.xaml"
     };
 
     public static IReadOnlyList<string> AvailablePaletteIds { get; } =
@@ -27,7 +31,11 @@ public static class ThemeManager
         "obsidian_cyan",
         "graphite_mint",
         "carbon_cobalt",
-        "smoked_onyx"
+        "smoked_onyx",
+        "midnight_violet",
+        "amber_ember",
+        "crimson_noir",
+        "arctic_frost"
     ];
 
     public static string CurrentPaletteId { get; private set; } = DefaultPaletteId;
