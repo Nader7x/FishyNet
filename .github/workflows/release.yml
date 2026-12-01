@@ -103,4 +103,4 @@ jobs:
           $ver = "${{ github.ref_name }}".TrimStart('v')
           $msiUrl = "https://github.com/Nader7x/FishyNet/releases/download/v$ver/FishyNet-$ver-win-x64.msi"
           Invoke-WebRequest -Uri "https://aka.ms/wingetcreate/latest" -OutFile wingetcreate.exe
-          .\wingetcreate.exe update Nader7x.FishyNet --version $ver --urls $msiUrl --submit --token $env:WINGET_TOKEN
+          .\wingetcreate.exe update FishyNet.FishyNet --version $ver --urls $msiUrl --submit --token $env:WINGET_TOKEN
