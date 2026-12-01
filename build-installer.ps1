@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Configuration = "Release",
-    [string]$Version = "3.4.1",
+    [string]$Version = "3.5.0",
     [string]$OutputDir = "artifacts"
 )
 
