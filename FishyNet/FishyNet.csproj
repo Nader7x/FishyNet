@@ -11,11 +11,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>3.3.3</Version>
+    <Version>3.4.0</Version>
     <Product>FishyNet</Product>
     <AssemblyTitle>FishyNet</AssemblyTitle>
     <Description>FishyNet — High-performance LAN bandwidth shaper &amp; usage telemetry</Description>
     <IncludeSymbols>false</IncludeSymbols>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+    <GCConserveMemory>5</GCConserveMemory>
   </PropertyGroup>
 
   <ItemGroup>
