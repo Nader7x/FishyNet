@@ -16,6 +16,8 @@ public sealed class SavedDeviceProfile
     public bool IsBlocked { get; set; }
     public bool IsSpoofed { get; set; } = true;
     public long DailyQuotaMB { get; set; }
+    public int QuotaFallbackDownloadKBps { get; set; }
+    public int QuotaFallbackUploadKBps { get; set; }
     public List<string> BlockedDomains { get; set; } = [];
 }
 
@@ -175,6 +177,8 @@ public sealed class DeviceProfileStore
                 device.IsBlocked = saved.IsBlocked;
                 device.IsSpoofed = saved.IsSpoofed;
                 device.DailyQuotaBytes = saved.DailyQuotaMB * 1024L * 1024L;
+                device.QuotaFallbackDownloadKBps = saved.QuotaFallbackDownloadKBps;
+                device.QuotaFallbackUploadKBps = saved.QuotaFallbackUploadKBps;
                 device.SetBlockedDomains(saved.BlockedDomains.Concat(_preferences.GlobalBlockedDomains));
             }
             else if (_preferences.GlobalBlockedDomains.Count > 0)
@@ -246,6 +250,8 @@ public sealed class DeviceProfileStore
         existing.IsBlocked = device.IsBlocked;
         existing.IsSpoofed = device.IsSpoofed;
         existing.DailyQuotaMB = device.DailyQuotaBytes / (1024L * 1024L);
+        existing.QuotaFallbackDownloadKBps = device.QuotaFallbackDownloadKBps;
+        existing.QuotaFallbackUploadKBps = device.QuotaFallbackUploadKBps;
         existing.BlockedDomains = [.. device.BlockedDomains];
     }
 

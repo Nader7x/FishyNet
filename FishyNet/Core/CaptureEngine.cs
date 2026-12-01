@@ -909,7 +909,7 @@ public sealed class CaptureEngine : IDisposable
                     return;
                 }
 
-                if (targetDevice.TryAllowDownloadPacket(capLen, nowTimestamp))
+                if (targetDevice.TryAllowDownloadPacket(capLen, nowTimestamp, protocol))
                 {
                     if (_telemetryObservers.Length > 0)
                     {
@@ -969,7 +969,7 @@ public sealed class CaptureEngine : IDisposable
                 return;
             }
 
-            if (sourceDevice.TryAllowUploadPacket(capLen, nowTimestamp))
+            if (sourceDevice.TryAllowUploadPacket(capLen, nowTimestamp, protocol))
             {
                 if (_telemetryObservers.Length > 0)
                 {

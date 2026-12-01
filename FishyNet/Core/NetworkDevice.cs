@@ -71,6 +71,20 @@ public sealed class NetworkDevice
     /// </summary>
     public volatile bool IsQuotaExceeded;
 
+    /// <summary>
+    /// Optional soft-quota fallback download cap in KB/s when DailyQuotaBytes is exceeded.
+    /// When both Download and Upload fallback caps are 0, exceeding the daily quota performs a hard block.
+    /// </summary>
+    public volatile int QuotaFallbackDownloadKBps;
+
+    /// <summary>
+    /// Optional soft-quota fallback upload cap in KB/s when DailyQuotaBytes is exceeded.
+    /// </summary>
+    public volatile int QuotaFallbackUploadKBps;
+
+    public bool IsSoftQuotaActive =>
+        IsQuotaExceeded && (QuotaFallbackDownloadKBps > 0 || QuotaFallbackUploadKBps > 0);
+
     public NetworkDevice(Ipv4Address ip, MacAddress mac, bool isGateway = false, bool isLocalHost = false)
     {
         Ip = ip;
@@ -209,15 +223,31 @@ public sealed class NetworkDevice
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TryAllowDownloadPacket(int packetBytes, long stopwatchTimestamp)
+    public bool TryAllowDownloadPacket(int packetBytes, long stopwatchTimestamp, ProtocolKind protocol = ProtocolKind.Other)
     {
-        if (IsBlocked || IsQuotaExceeded)
+        if (IsBlocked)
         {
             Interlocked.Increment(ref _droppedPacketsCount);
             return false;
         }
 
         int capKBps = DownloadCapKBps;
+        if (IsQuotaExceeded)
+        {
+            int fbDown = QuotaFallbackDownloadKBps;
+            int fbUp = QuotaFallbackUploadKBps;
+            if (fbDown <= 0 && fbUp <= 0)
+            {
+                Interlocked.Increment(ref _droppedPacketsCount);
+                return false;
+            }
+
+            if (fbDown > 0)
+            {
+                capKBps = capKBps > 0 ? Math.Min(capKBps, fbDown) : fbDown;
+            }
+        }
+
         if (capKBps <= 0)
         {
             return true;
@@ -232,16 +262,38 @@ public sealed class NetworkDevice
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TryAllowUploadPacket(int packetBytes, long stopwatchTimestamp)
+    public bool TryAllowUploadPacket(int packetBytes, long stopwatchTimestamp, ProtocolKind protocol = ProtocolKind.Other)
     {
-        if (IsBlocked || IsQuotaExceeded)
+        if (IsBlocked)
         {
             Interlocked.Increment(ref _droppedPacketsCount);
             return false;
         }
 
         int capKBps = UploadCapKBps;
+        if (IsQuotaExceeded)
+        {
+            int fbDown = QuotaFallbackDownloadKBps;
+            int fbUp = QuotaFallbackUploadKBps;
+            if (fbDown <= 0 && fbUp <= 0)
+            {
+                Interlocked.Increment(ref _droppedPacketsCount);
+                return false;
+            }
+
+            if (fbUp > 0)
+            {
+                capKBps = capKBps > 0 ? Math.Min(capKBps, fbUp) : fbUp;
+            }
+        }
+
         if (capKBps <= 0)
+        {
+            return true;
+        }
+
+        // Prioritize small TCP ACK, DNS, and ICMP packets on upload to prevent bufferbloat ping spikes
+        if (packetBytes <= 128 && (protocol is ProtocolKind.Icmp or ProtocolKind.Dns or ProtocolKind.Tcp))
         {
             return true;
         }
