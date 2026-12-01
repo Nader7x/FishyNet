@@ -1876,8 +1876,9 @@
                                                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="1.15*" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="1.1*" />
+                        <RowDefinition Height="0.9*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- Range Selector & Aggregates Toolbar -->
@@ -2217,6 +2218,120 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 3: DNS Blocklists, Intruder Guard, ISP Data-Cap & Companion/Backup Tools -->
+                    <Grid Grid.Row="3" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*" />
+                            <ColumnDefinition Width="1*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- DNS Sinkhole Packs & Intruder Guard -->
+                        <Border Grid.Column="0"
+                                Style="{StaticResource FrostedGlassCardStyle}"
+                                CornerRadius="14"
+                                Padding="12,10"
+                                Margin="0,0,10,0">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="DNS SINKHOLE PACKS &amp; INTRUDER GUARD"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <Button DockPanel.Dock="Right"
+                                            HorizontalAlignment="Right"
+                                            Style="{StaticResource GlassChipButtonStyle}"
+                                            Command="{Binding RestoreAllFirewallRulesCommand}"
+                                            Content="Restore All Firewall Rules"
+                                            FontSize="10"
+                                            Padding="8,2" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding BlocklistPacks}" Margin="0,0,0,8">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.ToggleBlocklistPackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{Binding Description}"
+                                                    Margin="0,0,6,4"
+                                                    Padding="9,3"
+                                                    FontSize="10.5"
+                                                    Style="{StaticResource GlassChipButtonStyle}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Margin="5,0,0,0" FontFamily="{StaticResource MonoFont}" FontSize="9.5" FontWeight="Bold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="OFF" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                        <Setter Property="Text" Value="ON" />
+                                                                        <Setter Property="Foreground" Value="{DynamicResource HealthyAccentBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding IntruderGuardEnabled, Mode=TwoWay}"
+                                              Content="Intruder Guard (auto-limit new MACs)"
+                                              FontSize="11"
+                                              Foreground="{DynamicResource TextPrimaryBrush}"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,12,0" />
+                                    <TextBlock Text="Guest Cap (KB/s, 0=Block):"
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,6,0" />
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                             Text="{Binding IntruderGuestCapKBps, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="60"
+                                             FontFamily="{StaticResource MonoFont}"
+                                             FontSize="11" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ISP Monthly Cap & Companion/Backup Tools -->
+                        <Border Grid.Column="1"
+                                Style="{StaticResource FrostedGlassCardStyle}"
+                                CornerRadius="14"
+                                Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="ISP MONTHLY DATA CAP &amp; ECOSYSTEM TOOLS"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,0,0,6" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4" VerticalAlignment="Center">
+                                    <TextBlock Text="Cap (GB):" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}" Text="{Binding IspMonthlyCapGB, UpdateSourceTrigger=PropertyChanged}" Width="56" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,0,10,0" />
+                                    <TextBlock Text="Cycle Day:" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}" Text="{Binding IspBillingCycleStartDay, UpdateSourceTrigger=PropertyChanged}" Width="40" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding IspCapSummaryText}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource ActiveAccentBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <WrapPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Button Style="{StaticResource GlassChipButtonStyle}" Command="{Binding ToggleCompanionWebCommand}" Content="{Binding CompanionWebButtonText}" Margin="0,0,6,4" FontSize="10.5" />
+                                    <Button Style="{StaticResource GlassChipButtonStyle}" Command="{Binding ExportSettingsBackupCommand}" Content="Export Backup" Margin="0,0,6,4" FontSize="10.5" />
+                                    <Button Style="{StaticResource GlassChipButtonStyle}" Command="{Binding ImportSettingsBackupCommand}" Content="Import Backup" Margin="0,0,6,4" FontSize="10.5" />
+                                    <Button Style="{StaticResource GlassChipButtonStyle}" Command="{Binding SaveDiagnosticsZipCommand}" Content="Diagnostics Zip" Margin="0,0,6,4" FontSize="10.5" />
+                                    <TextBlock Text="{Binding CompanionWebStatusText}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource HealthyAccentBrush}" VerticalAlignment="Center" Margin="4,0,0,4" />
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
                     </Grid>
                                                 </Grid>

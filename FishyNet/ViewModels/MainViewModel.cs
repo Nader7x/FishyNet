@@ -35,6 +35,28 @@ public enum AppSection
     HistoryPolicies
 }
 
+public sealed class DnsBlocklistPackOption : ObservableObject
+{
+    private bool _isEnabled;
+    public string Id { get; }
+    public string Name { get; }
+    public string Description { get; }
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set => SetProperty(ref _isEnabled, value);
+    }
+
+    public DnsBlocklistPackOption(string id, string name, string description, bool isEnabled)
+    {
+        Id = id;
+        Name = name;
+        Description = description;
+        _isEnabled = isEnabled;
+    }
+}
+
 public sealed record ThemePaletteOption(
     string Id,
     string Name,
@@ -95,6 +117,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isRunningBufferbloatProbe;
     private string _bufferbloatSummaryText = string.Empty;
     private string _miniHudTopActiveText = "Idle";
+    private bool _intruderGuardEnabled;
+    private int _intruderGuestCapKBps;
+    private int _ispMonthlyCapGB;
+    private int _ispBillingCycleStartDay = 1;
+    private string _ispCapSummaryText = "ISP Monthly Cap: Off";
+    private string _companionWebStatusText = "Off";
     private bool _useBitsPerSecond;
     private bool _closeToTray = true;
     private string _statusMessage = "Initializing packet engine...";
@@ -226,6 +254,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ExportSettingsBackupCommand { get; }
     public RelayCommand ImportSettingsBackupCommand { get; }
     public RelayCommand SaveDiagnosticsZipCommand { get; }
+    public RelayCommand ToggleBlocklistPackCommand { get; }
+    public RelayCommand RestoreAllFirewallRulesCommand { get; }
+    public ObservableCollection<DnsBlocklistPackOption> BlocklistPacks { get; } = [];
     public DnsBlocklistService DnsBlocklists => _dnsBlocklists;
 
     public RelayCommand ToggleGamingBoostCommand { get; }
@@ -314,6 +345,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         SmartSchedules.ApplySavedStates(_profileStore.Preferences.SmartRules);
         _dnsBlocklists.SetEnabledPacks(_profileStore.Preferences.EnabledBlocklistPacks);
+        foreach (DnsBlocklistPack pack in DnsBlocklistService.BuiltInPacks)
+        {
+            BlocklistPacks.Add(new DnsBlocklistPackOption(
+                pack.Id, pack.Name, pack.Description, _dnsBlocklists.IsPackEnabled(pack.Id)));
+        }
+        _intruderGuardEnabled = _profileStore.Preferences.IntruderGuardEnabled;
+        _intruderGuestCapKBps = _profileStore.Preferences.IntruderGuestCapKBps;
+        _ispMonthlyCapGB = _profileStore.Preferences.IspMonthlyCapGB;
+        _ispBillingCycleStartDay = Math.Clamp(_profileStore.Preferences.IspBillingCycleStartDay, 1, 28);
+        RefreshIspCapForecast();
         _companionWeb = new CompanionWebServer(
             () => new CompanionStatusPayload(
                 UpdateCheckerService.GetCurrentVersion().ToString(),
@@ -385,6 +426,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ExportSettingsBackupCommand = new RelayCommand(ExecuteExportSettingsBackup);
         ImportSettingsBackupCommand = new RelayCommand(ExecuteImportSettingsBackup);
         SaveDiagnosticsZipCommand = new RelayCommand(ExecuteSaveDiagnosticsZip);
+        ToggleBlocklistPackCommand = new RelayCommand(param =>
+        {
+            if (param is DnsBlocklistPackOption pack)
+            {
+                pack.IsEnabled = !pack.IsEnabled;
+                _dnsBlocklists.SetPackEnabled(pack.Id, pack.IsEnabled);
+                _profileStore.Preferences.EnabledBlocklistPacks = [.. _dnsBlocklists.EnabledPackIds];
+                _profileStore.Save();
+                StatusMessage = $"DNS Blocklist '{pack.Name}' is now {(pack.IsEnabled ? "ENABLED" : "DISABLED")}.";
+            }
+        });
+        RestoreAllFirewallRulesCommand = new RelayCommand(() => _ = ExecuteRestoreAllFirewallRulesAsync());
         ToggleRedirectionCommand = new RelayCommand(ToggleRedirection);
         ToggleUnitModeCommand = new RelayCommand(() => UseBitsPerSecond = !UseBitsPerSecond);
         MonitorAllCommand = new RelayCommand(ExecuteMonitorAll);
@@ -1115,6 +1168,100 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _miniHudTopActiveText;
         private set => SetProperty(ref _miniHudTopActiveText, value);
+    }
+
+    public bool IntruderGuardEnabled
+    {
+        get => _intruderGuardEnabled;
+        set
+        {
+            if (SetProperty(ref _intruderGuardEnabled, value))
+            {
+                _profileStore.Preferences.IntruderGuardEnabled = value;
+                _profileStore.Save();
+                StatusMessage = value
+                    ? "Intruder Guard ENABLED: new unknown LAN devices will be auto-quarantined/throttled."
+                    : "Intruder Guard DISABLED.";
+            }
+        }
+    }
+
+    public int IntruderGuestCapKBps
+    {
+        get => _intruderGuestCapKBps;
+        set
+        {
+            int clamped = Math.Max(0, value);
+            if (SetProperty(ref _intruderGuestCapKBps, clamped))
+            {
+                _profileStore.Preferences.IntruderGuestCapKBps = clamped;
+                _profileStore.Save();
+            }
+        }
+    }
+
+    public int IspMonthlyCapGB
+    {
+        get => _ispMonthlyCapGB;
+        set
+        {
+            int clamped = Math.Max(0, value);
+            if (SetProperty(ref _ispMonthlyCapGB, clamped))
+            {
+                _profileStore.Preferences.IspMonthlyCapGB = clamped;
+                _profileStore.Save();
+                RefreshIspCapForecast();
+            }
+        }
+    }
+
+    public int IspBillingCycleStartDay
+    {
+        get => _ispBillingCycleStartDay;
+        set
+        {
+            int clamped = Math.Clamp(value, 1, 28);
+            if (SetProperty(ref _ispBillingCycleStartDay, clamped))
+            {
+                _profileStore.Preferences.IspBillingCycleStartDay = clamped;
+                _profileStore.Save();
+                RefreshIspCapForecast();
+            }
+        }
+    }
+
+    public string IspCapSummaryText
+    {
+        get => _ispCapSummaryText;
+        private set => SetProperty(ref _ispCapSummaryText, value);
+    }
+
+    public string CompanionWebStatusText
+    {
+        get => _companionWebStatusText;
+        private set => SetProperty(ref _companionWebStatusText, value);
+    }
+
+    public string CompanionWebButtonText => _companionWeb.IsRunning ? "Stop Web HUD" : "Start Web HUD";
+
+    public void RefreshIspCapForecast()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        (DateOnly start, DateOnly end) = IspDataCapTracker.GetCurrentBillingCycle(today, _ispBillingCycleStartDay);
+        long usedBytes = _historyStore.GetNetworkTotalBytesInRange(start, end);
+        IspDataCapForecast forecast = IspDataCapTracker.ComputeForecast(usedBytes, _ispMonthlyCapGB, _ispBillingCycleStartDay, today);
+        IspCapSummaryText = forecast.SummaryText;
+    }
+
+    private async Task ExecuteRestoreAllFirewallRulesAsync()
+    {
+        int removed = await _appFirewall.ClearAllFishyNetRulesAsync(_backgroundCts.Token).ConfigureAwait(false);
+        _ = _uiDispatcher.InvokeAsync(() =>
+        {
+            StatusMessage = removed > 0
+                ? $"Restored Windows Firewall: removed {removed} FishyNet block rule(s)."
+                : "No active FishyNet Windows Firewall block rules found.";
+        });
     }
 
     private async Task RunBufferbloatProbeAsync()
@@ -2173,7 +2320,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             case NetworkEventKind.DeviceDiscovered when evt.Device is not null:
             {
                 NetworkDevice dev = evt.Device;
+                bool hadSavedProfile = _profileStore.Preferences.Devices.Any(
+                    d => string.Equals(d.MacAddress, dev.Mac.ToString(), StringComparison.OrdinalIgnoreCase));
                 _profileStore.ApplySavedProfileToDevice(dev);
+
+                // Intruder Guard: auto-quarantine or guest-throttle brand-new unknown LAN devices
+                if (_intruderGuardEnabled && !hadSavedProfile && !dev.IsLocalHost && !dev.IsGateway)
+                {
+                    dev.IsTrusted = false;
+                    if (_intruderGuestCapKBps <= 0)
+                    {
+                        dev.IsBlocked = true;
+                    }
+                    else
+                    {
+                        dev.DownloadCapKBps = _intruderGuestCapKBps;
+                        dev.UploadCapKBps = Math.Max(32, _intruderGuestCapKBps / 2);
+                    }
+                }
+
                 ApplyThrottleAllToNewDeviceIfActive(dev);
                 _ = _hostResolver.ResolveDeviceHostnameAsync(dev, ct);
 
@@ -2810,12 +2975,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_companionWeb.IsRunning)
         {
             _companionWeb.Stop();
+            CompanionWebStatusText = "Off";
+            OnPropertyChanged(nameof(CompanionWebButtonText));
             StatusMessage = "Companion Web HUD stopped.";
             return;
         }
 
         if (_companionWeb.Start(9473, out string? error))
         {
+            CompanionWebStatusText = $"{_companionWeb.ListenUrl} · PIN {_companionWeb.AccessPin}";
+            OnPropertyChanged(nameof(CompanionWebButtonText));
             StatusMessage = $"Companion Web HUD live at {_companionWeb.ListenUrl} (PIN: {_companionWeb.AccessPin})";
         }
         else
