@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FishyNet Privacy Policy</title>
+<meta name="description" content="Privacy policy for FishyNet (FishyNet.FishyNet) on Windows: local-first storage, zero telemetry, Npcap interactions, retention, and user controls.">
+<link rel="icon" href="assets/fishynet-icon.png" type="image/png">
+<meta name="theme-color" content="#0a0d14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<style>
+:root {
+  --p-bg: #0a0d14;
+  --p-surface: #131824;
+  --p-ink: #e9edf3;
+  --p-muted: #8891a1;
+  --p-accent: #5ab9fc;
+  --p-accent-ink: #0a0d14;
+  --p-action: #5ab9fc;
+  --p-action-ink: #0a0d14;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+body { background: var(--p-bg); color: var(--p-ink); }
+.policy { padding: 120px 0 80px; max-width: 820px; }
+.policy h1 { font-size: clamp(32px, 4vw, 48px); margin: 0 0 12px; letter-spacing: -0.03em; }
+.policy h2 { font-size: 24px; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid rgba(233, 237, 243, 0.12); }
+.policy p, .policy li { font-size: 16px; line-height: 1.65; color: #cfd6e2; }
+.policy ul, .policy ol { padding-left: 22px; }
+.policy code { font-family: var(--font-mono); font-size: 13px; color: #8fd3fe; background: #131824; padding: 2px 6px; border-radius: 3px; }
+.policy table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+.policy th, .policy td { text-align: left; padding: 12px; border-bottom: 1px solid rgba(233, 237, 243, 0.12); vertical-align: top; }
+.policy th { color: var(--p-ink); font-weight: 500; }
+.policy__meta { color: var(--p-muted); font-family: var(--font-mono); font-size: 13px; margin-bottom: 24px; }
+.nav__logo-img { width: 24px; height: 24px; border-radius: 4px; display: block; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="index.html">
+      <img class="nav__logo-img" src="assets/fishynet-icon.png" alt="FishyNet icon" width="24" height="24">
+      FishyNet
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="index.html#features">Features</a></div>
+      <div class="nav__item"><a class="nav__link" href="index.html#showcase">Showcase</a></div>
+      <div class="nav__item"><a class="nav__link" href="index.html#architecture">Architecture</a></div>
+      <div class="nav__item"><a class="nav__link" href="guide.html">Guide</a></div>
+      <div class="nav__item"><a class="nav__link" href="privacy.html" aria-current="page">Privacy</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="https://github.com/Nader7x/FishyNet/releases/latest">Download MSI</a>
+    </div>
+  </div>
+</header>
+
+<main id="top" class="wrap policy">
+  <h1>FishyNet Privacy Policy</h1>
+  <p class="policy__meta">Last updated: January 1, 2027 · Package: FishyNet.FishyNet (Windows x64)</p>
+  <p>FishyNet is a local-first, open-source LAN bandwidth shaper, traffic analyzer, and historical usage monitor for Windows. We do not operate cloud servers, user accounts, advertising networks, or telemetry collection services.</p>
+
+  <h2>1. Network &amp; device data accessed</h2>
+  <ul>
+    <li><strong>LAN device identity:</strong> Local IPv4/IPv6 addresses, MAC addresses, vendor names (embedded offline IEEE OUI lookup table), and hostnames (local/configured DNS).</li>
+    <li><strong>Per-process network activity:</strong> Process names, executable paths, publisher metadata, download/upload byte counters, protocol tags, and contacted hosts.</li>
+    <li><strong>Per-domain / website metadata:</strong> DNS query names, HTTP <code>Host</code> headers, TLS SNI server names, resolved IP addresses, protocol/port pairs, and hit counts.</li>
+    <li><strong>User-initiated LAN tools:</strong> ICMP ping RTT measurements, Wake-on-LAN (WoL) magic packets, and passive ARP spoofing / MITM checks.</li>
+  </ul>
+  <p>Packet payload contents (passwords, message bodies, or encrypted HTTPS application data) are <strong>not</strong> stored or transmitted.</p>
+
+  <h2>2. Local history, settings &amp; exports</h2>
+  <p>All persistent data stays on your local drive inside <code>%LocalAppData%\FishyNet\</code>:</p>
+  <table>
+    <thead><tr><th>File / folder</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>usage_history.json</code></td><td>MAC-indexed daily download/upload byte totals, peak rates, display names, last known IP, vendor, and last-seen UTC timestamps.</td></tr>
+      <tr><td><code>profiles.json</code></td><td>Device nicknames, categories, bandwidth caps, daily quotas, trusted flags, blocked domains, blocked app paths, smart schedules, enabled blocklist packs, ISP cap settings, and UI preferences.</td></tr>
+      <tr><td><code>history\app-YYYY-MM-DD.json[.gz]</code></td><td>Daily-partitioned per-app and per-website traffic history. Partitions older than 7 days are automatically GZip-compressed.</td></tr>
+    </tbody>
+  </table>
+  <p>User-initiated exports (CSV usage reports, CSV device inventory, JSON settings backups, and Diagnostics ZIP bundles) are written only when you click export and choose a destination path. Diagnostics ZIP bundles exclude MAC addresses, browsing history, and domain lists.</p>
+
+  <h2>3. Telemetry &amp; external transmissions</h2>
+  <p><strong>FishyNet collects zero analytics or telemetry.</strong> Only two narrow outbound requests exist:</p>
+  <ol>
+    <li><strong>Startup update check:</strong> Sends one HTTPS <code>GET</code> request to <code>https://api.github.com/repos/Nader7x/FishyNet/releases/latest</code> with user-agent <code>FishyNet/&lt;version&gt;</code>. No device or usage identifiers are sent.</li>
+    <li><strong>Optional Npcap installer download (user-initiated):</strong> If Npcap is missing and you click to install it, FishyNet downloads the official installer from <code>https://npcap.com/</code> into <code>%TEMP%\FishyNet\</code> and deletes it after setup exits.</li>
+  </ol>
+  <p>The built-in DNS blocklists are compiled offline. The local Companion Web Server is disabled by default and protected by a freshly generated 6-digit CSPRNG PIN when enabled.</p>
+
+  <h2>4. Npcap, drivers &amp; OS interactions</h2>
+  <ul>
+    <li><strong>Npcap (<code>wpcap.dll</code>):</strong> Loaded from <code>C:\Windows\System32\Npcap\wpcap.dll</code> (or <code>System32\wpcap.dll</code> fallback). Governed by its own terms at <a class="link" href="https://npcap.com/">npcap.com</a>.</li>
+    <li><strong>Administrator privileges:</strong> Required via <code>app.manifest</code> for raw packet capture, shaping, ARP checks, and Windows Firewall rule management.</li>
+    <li><strong>Windows Firewall rules:</strong> Per-app blocking creates and removes deterministic rules prefixed with <code>FishyNet_Block_</code> via injection-safe <code>netsh advfirewall</code> calls.</li>
+  </ul>
+
+  <h2>5. Logs</h2>
+  <p>FishyNet does not write persistent background log files during normal operation. Recent diagnostic events stay in memory and are written to disk only if you manually export a Diagnostics ZIP bundle.</p>
+
+  <h2>6. Retention &amp; deletion</h2>
+  <ul>
+    <li>App and website history partitions are retained locally for up to <strong>365 days</strong>, with files older than 7 days GZip-compressed.</li>
+    <li><code>usage_history.json</code> and <code>profiles.json</code> remain locally until cleared or deleted by you.</li>
+    <li>To delete all local data, close FishyNet and remove <code>%LocalAppData%\FishyNet\</code> (and legacy <code>%LocalAppData%\SelfishNetV3\</code> if present). Remove any <code>FishyNet_Block_*</code> rules inside the app or via Windows Defender Firewall.</li>
+  </ul>
+
+  <h2>7. Security &amp; user controls</h2>
+  <p>All packet processing runs locally without cloud accounts or remote databases. Because local JSON/GZip files in <code>%LocalAppData%\FishyNet\</code> are unencrypted, any process running as your Windows user or Administrator can read them. Only run FishyNet on networks you own or are authorized to manage.</p>
+  <p>You control redirection, Gaming Boost, Smart Schedules, DNS blocklists, Intruder Guard, per-app firewall blocks, the opt-in Companion Web Server, system tray behavior, notifications, and exports at any time.</p>
+
+  <h2>8. Contact &amp; source</h2>
+  <p>Policy changes are tracked in Git at <a class="link" href="https://github.com/Nader7x/FishyNet/blob/main/PRIVACY.md">github.com/Nader7x/FishyNet/blob/main/PRIVACY.md</a>. For privacy or security questions, open an issue at <a class="link" href="https://github.com/Nader7x/FishyNet/issues">github.com/Nader7x/FishyNet/issues</a>.</p>
+</main>
+
+<script src="assets/system.js" defer></script>
+</body>
+</html>

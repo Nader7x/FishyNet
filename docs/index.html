@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FishyNet: LAN bandwidth shaper and traffic analyzer for Windows</title>
+<meta name="description" content="Zero-allocation Npcap bandwidth shaper, per-app traffic monitor, and local-first device usage ledger for Windows 10 and 11 x64.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FishyNet: LAN bandwidth shaper for Windows">
+<meta property="og:description" content="Shape LAN bandwidth with token-bucket precision, inspect per-app traffic, and keep every byte of history on your machine.">
+<meta property="og:image" content="assets/fishynet-banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/fishynet-icon.png" type="image/png">
+<meta name="theme-color" content="#0a0d14">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0a0d14;
+  --p-surface: #131824;
+  --p-ink: #e9edf3;
+  --p-muted: #8891a1;
+  --p-accent: #5ab9fc;
+  --p-accent-ink: #0a0d14;
+  --p-action: #5ab9fc;
+  --p-action-ink: #0a0d14;
+  --p-inv-bg: #e9edf3;
+  --p-inv-surface: #d7dbe1;
+  --p-inv-ink: #0a0d14;
+  --p-inv-muted: #54575f;
+  --p-inv-accent: #0a0d14;
+  --p-inv-accent-ink: #e9edf3;
+  --p-inv-action: #0a0d14;
+  --p-inv-action-ink: #e9edf3;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+  --fn-accent: #2ec4b6;
+  --fn-warn: #f29f6d;
+  --fn-line: rgba(233, 237, 243, 0.12);
+}
+
+/* Nav logo */
+.nav__logo-img { width: 24px; height: 24px; border-radius: 4px; display: block; object-fit: contain; }
+
+/* Hero collage art frame */
+.hero__art {
+  background:
+    radial-gradient(70% 60% at 18% 12%, rgba(46, 196, 182, 0.18), transparent 70%),
+    radial-gradient(60% 50% at 90% 100%, rgba(90, 185, 252, 0.16), transparent 70%),
+    #101622;
+  border: 1px solid var(--fn-line);
+}
+.hero__proof { font-size: var(--t-small); color: var(--muted); font-family: var(--font-mono); }
+
+/* FishyNet WPF mock window */
+.fn-win {
+  background: #0d121d;
+  border: 1px solid rgba(233, 237, 243, 0.14);
+  color: #e9edf3;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.75);
+  font-size: 13px;
+}
+.fn-win__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #141b2b;
+  border-bottom: 1px solid rgba(233, 237, 243, 0.08);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #9ba5b7;
+}
+.fn-dots { display: inline-flex; gap: 6px; align-items: center; }
+.fn-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(233, 237, 243, 0.22); display: inline-block; }
+.fn-dots i:first-child { background: #2ec4b6; }
+.fn-win__body { display: grid; grid-template-columns: 128px minmax(0, 1fr); min-height: 360px; }
+.fn-side {
+  border-right: 1px solid rgba(233, 237, 243, 0.08);
+  padding: 14px 10px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  background: #0b0f18;
+}
+.fn-side span {
+  padding: 7px 10px;
+  border-radius: 4px;
+  color: #8891a1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fn-side span.is-on { background: rgba(90, 185, 252, 0.14); color: #e9edf3; font-weight: 500; }
+.fn-side__label { margin-top: 12px; font-family: var(--font-mono); font-size: 11px; color: #647084; }
+.fn-main { padding: 16px 48px 16px 16px; display: grid; align-content: start; gap: 12px; }
+.fn-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fn-main__head h4 { margin: 0; font-size: 15px; font-weight: 500; color: #e9edf3; }
+.fn-pill {
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: rgba(46, 196, 182, 0.16);
+  color: #6ce5d8;
+  border: 1px solid rgba(46, 196, 182, 0.35);
+}
+.fn-pill--warn { background: rgba(242, 159, 109, 0.16); color: #f6b992; border-color: rgba(242, 159, 109, 0.35); }
+.fn-pill--dim { background: rgba(233, 237, 243, 0.08); color: #b5bece; border-color: rgba(233, 237, 243, 0.16); }
+.fn-tabs { display: flex; gap: 16px; border-bottom: 1px solid rgba(233, 237, 243, 0.08); padding-bottom: 8px; font-size: 12px; color: #8891a1; }
+.fn-tabs .is-on { color: #e9edf3; font-weight: 500; border-bottom: 2px solid var(--fn-accent); padding-bottom: 8px; margin-bottom: -9px; }
+.fn-rows { display: grid; gap: 8px; }
+.fn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 74px 74px 86px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  background: #131a28;
+  border: 1px solid rgba(233, 237, 243, 0.06);
+  border-radius: 4px;
+}
+.fn-row b { display: block; font-size: 13px; font-weight: 500; color: #e9edf3; }
+.fn-row small { display: block; font-size: 11px; color: #8891a1; font-family: var(--font-mono); }
+.fn-num { font-family: var(--font-mono); font-size: 12px; color: #cbd5e1; text-align: right; white-space: nowrap; }
+.fn-bar { height: 4px; background: rgba(233, 237, 243, 0.1); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.fn-bar > i { display: block; height: 100%; background: var(--fn-accent); }
+.fn-bar > i.warn { background: var(--fn-warn); }
+
+/* Floating note card over hero collage */
+.hero__art > .ly-piece--note {
+  left: var(--s-6);
+  bottom: var(--s-6);
+  width: 300px;
+  z-index: 2;
+  background: #141c2c;
+  border: 1px solid rgba(233, 237, 243, 0.18);
+  color: #e9edf3;
+  padding: 16px;
+  border-radius: 6px;
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.85);
+}
+.fn-note__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.fn-note__head h5 { margin: 0; font-size: 14px; font-weight: 500; color: #e9edf3; }
+.fn-note__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+  color: #b8c1d1;
+  border-top: 1px solid rgba(233, 237, 243, 0.08);
+}
+.fn-note__line:first-of-type { border-top: 0; }
+.fn-note__line i {
+  width: 18px; height: 18px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: rgba(46, 196, 182, 0.18); color: #6ce5d8;
+  font-style: normal; font-size: 11px; font-weight: 700;
+}
+.fn-note__line i.warn { background: rgba(242, 159, 109, 0.2); color: #f6b992; }
+.fn-note__line b { font-weight: 500; color: #e9edf3; }
+
+/* Proof strip */
+.fn-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  padding: 20px 0 28px;
+  border-bottom: 1px solid var(--fn-line);
+  margin-bottom: 32px;
+}
+.fn-stats .t-stat { margin: 0; color: var(--ink); font-family: var(--font-display); }
+.fn-stats .t-small { margin: 4px 0 0; }
+
+/* Feature inset panels */
+#features .panel {
+  --p-h: 210px;
+  background: #0e1420;
+  border: 1px solid var(--fn-line);
+  padding: 18px;
+  display: grid;
+  align-content: center;
+}
+.fn-mini-list { display: grid; gap: 8px; }
+.fn-mini-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: #141c2c;
+  border: 1px solid rgba(233, 237, 243, 0.08);
+  border-radius: 4px;
+  font-size: 13px;
+}
+.fn-mini-item span:last-child { font-family: var(--font-mono); font-size: 12px; color: #8fd3fe; }
+.fn-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  height: 112px;
+  padding: 12px 10px 6px;
+  background: #141c2c;
+  border: 1px solid rgba(233, 237, 243, 0.08);
+  border-radius: 4px;
+}
+.fn-bars > div { display: grid; gap: 6px; justify-items: center; height: 100%; align-content: end; }
+.fn-bars i { width: 100%; max-width: 24px; display: block; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, #5ab9fc 0%, #2ec4b6 100%); }
+.fn-bars small { font-family: var(--font-mono); font-size: 11px; color: #8891a1; }
+
+/* Interactive Showcase theme switcher */
+.fn-theme-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.fn-theme-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; min-height: 44px;
+  background: #131824; color: #e9edf3;
+  border: 1px solid var(--fn-line);
+  border-radius: var(--r-btn);
+  font: 500 14px/1 var(--font-text);
+  cursor: pointer;
+}
+.fn-theme-btn[aria-pressed="true"] { border-color: var(--p-accent); background: rgba(90, 185, 252, 0.12); }
+.fn-swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+.fn-showcase-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.75fr); gap: 24px; align-items: stretch; }
+.fn-hud {
+  background: var(--sh-card, #111827);
+  border: 1px solid var(--sh-border, rgba(90, 185, 252, 0.28));
+  border-radius: 6px;
+  padding: 20px;
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+}
+.fn-hud__title { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--sh-muted, #8891a1); }
+.fn-hud__metric { display: grid; gap: 4px; }
+.fn-hud__metric strong { font-family: var(--font-mono); font-size: 28px; font-weight: 500; color: var(--sh-accent, #5ab9fc); }
+.fn-hud__metric span { font-size: 13px; color: #cbd5e1; }
+.fn-brand-banner {
+  width: 100%; height: auto; border-radius: 4px;
+  border: 1px solid rgba(233, 237, 243, 0.1);
+  display: block;
+}
+
+.fn-preview {
+  background: var(--sh-bg, #0d121d);
+  border: 1px solid var(--sh-border, rgba(90, 185, 252, 0.28));
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fn-preview .fn-win__bar { background: var(--sh-card, #141b2b); }
+.fn-preview .fn-row { background: var(--sh-card, #131a28); }
+.fn-preview .fn-bar > i { background: var(--sh-accent, #5ab9fc); }
+
+/* Showcase gallery */
+.fn-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; }
+.fn-gallery img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--fn-line); transition: transform 0.25s ease; }
+.fn-gallery img:hover { transform: scale(1.02); }
+
+/* Architecture pipeline */
+.fn-pipe {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  background: #0e1420;
+  border: 1px solid var(--fn-line);
+  border-radius: 6px;
+}
+.fn-pipe__step {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  background: #141c2c;
+  border: 1px solid rgba(233, 237, 243, 0.08);
+  border-radius: 4px;
+}
+.fn-pipe__num {
+  width: 36px; height: 36px; border-radius: 4px;
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 13px;
+  background: rgba(90, 185, 252, 0.14); color: #8fd3fe;
+}
+.fn-pipe__step b { display: block; font-size: 15px; font-weight: 500; color: #e9edf3; }
+.fn-pipe__step small { display: block; font-size: 13px; color: #8891a1; }
+.fn-pipe__tag { font-family: var(--font-mono); font-size: 12px; color: #6ce5d8; white-space: nowrap; }
+
+.fn-specs { display: grid; gap: 0; border-top: 1px solid var(--fn-line); }
+.fn-specs > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--fn-line);
+}
+.fn-specs dt { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.fn-specs dd { margin: 0; font-size: 15px; color: var(--ink); }
+
+/* Privacy section cards */
+.fn-privacy-card {
+  background: #131824;
+  border: 1px solid var(--fn-line);
+  padding: 24px;
+  border-radius: 6px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.fn-privacy-card h3 { margin: 0; font-size: var(--t-card); }
+.fn-privacy-card p { margin: 0; color: #c7d0dd; font-size: 16px; line-height: 1.55; }
+.fn-privacy-card code { font-family: var(--font-mono); font-size: 13px; color: #8fd3fe; }
+
+/* Responsive */
+@media (max-width: 1023px) {
+  .fn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fn-showcase-grid { grid-template-columns: 1fr; }
+  .fn-gallery { grid-template-columns: 1fr; }
+  .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 268px; }
+}
+@media (max-width: 639px) {
+  .fn-win__body { grid-template-columns: 1fr; min-height: auto; }
+  .fn-side { display: none; }
+  .fn-main { padding: 12px; }
+  .fn-row { grid-template-columns: minmax(0, 1fr) 74px; }
+  .fn-row .fn-num--hide-sm { display: none; }
+  .fn-specs > div { grid-template-columns: 1fr; gap: 6px; }
+  .hero__art > .ly-piece--note { display: none; }
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+</head>
+<body>
+<!--
+type: software
+deal: hero collage, nav nav-mega, close close-word, footer footer-statement, rhythm surface-pairs, buttons solid, mark wordmark
+palette: blue-black-cornflower (forest-pale-lime clashed with FishyNet's dark navy & cyan logo), type: host (Host Grotesk + JetBrains Mono), radius: sharp
+moments: counter-rolls (#features)
+-->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top">
+      <img class="nav__logo-img" src="assets/fishynet-icon.png" alt="FishyNet icon" width="24" height="24">
+      FishyNet
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#features">Features <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Control</p>
+              <a href="#features">Token-bucket limiter<span>Smooth sub-millisecond shaping</span></a>
+              <a href="#showcase">Live theme switcher<span>Four runtime acrylic palettes</span></a>
+              <a href="#architecture">Npcap packet engine<span>Zero-copy Span&lt;byte&gt; inspection</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Transparency</p>
+              <a href="#privacy">Local-first storage<span>History stays in LocalAppData</span></a>
+              <a href="privacy.html">Privacy policy<span>WinGet 1.5.1 compliant notice</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#showcase">
+              <div class="panel"><img class="frame__img" src="assets/fishynet-banner.png" alt="FishyNet network node banner"></div>
+              <span class="t-card">FishyNet v3.5.1</span>
+              <span class="t-small muted">Windows 10 / 11 x64 release</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#showcase">Showcase</a></div>
+      <div class="nav__item"><a class="nav__link" href="#architecture">Architecture</a></div>
+      <div class="nav__item"><a class="nav__link" href="guide.html">Guide</a></div>
+      <div class="nav__item"><a class="nav__link" href="privacy.html">Privacy</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/Nader7x/FishyNet">GitHub</a>
+      <a class="btn btn--primary" href="https://github.com/Nader7x/FishyNet/releases/latest">Download MSI</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- Section 1: Hero (collage) -->
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text grid hero__grid">
+        <div class="hero__text span-5">
+          <h1 id="hero-h">LAN bandwidth shaper for Windows</h1>
+          <p class="hero__lead">Shape device speeds with token-bucket precision, inspect per-process and DNS traffic in real time, and keep every byte of history on your own drive.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="https://github.com/Nader7x/FishyNet/releases/latest">Download MSI</a>
+            <a class="btn btn--secondary" href="privacy.html">Read privacy policy</a>
+          </div>
+          <p class="hero__proof">v3.5.1 · .NET 10 WPF · x64 · Zero telemetry</p>
+        </div>
+        <div class="hero__art span-6 start-7" role="img" aria-label="FishyNet desktop window showing connected LAN devices, live speeds, and bandwidth caps">
+          <div class="ly-piece ly-piece--main fn-win" aria-hidden="true">
+            <div class="fn-win__bar">
+              <span class="fn-dots"><i></i><i></i><i></i></span>
+              <span>FishyNet v3.5.1 · Ethernet 192.168.1.10</span>
+            </div>
+            <div class="fn-win__body">
+              <div class="fn-side">
+                <span class="is-on">Devices</span>
+                <span>App Monitor</span>
+                <span>Usage Ledger</span>
+                <span>DNS Guard</span>
+                <span class="fn-side__label">Tools</span>
+                <span>Ping Monitor</span>
+                <span>Wake-on-LAN</span>
+                <span>Mini HUD</span>
+              </div>
+              <div class="fn-main">
+                <div class="fn-main__head">
+                  <h4>LAN Devices</h4>
+                  <span class="fn-pill">Redirecting Active</span>
+                </div>
+                <div class="fn-tabs">
+                  <span class="is-on">Online 5</span>
+                  <span>Throttled 2</span>
+                  <span>Blocked 0</span>
+                </div>
+                <div class="fn-rows">
+                  <div class="fn-row">
+                    <div><b>Gaming PC</b><small>192.168.1.10 · Local Host</small><div class="fn-bar"><i style="width:74%"></i></div></div>
+                    <span class="fn-num fn-num--hide-sm">18.4 MB/s</span>
+                    <span class="fn-num fn-num--hide-sm">2.1 MB/s</span>
+                    <span class="fn-pill">Priority</span>
+                  </div>
+                  <div class="fn-row">
+                    <div><b>Living Room TV</b><small>192.168.1.24 · LG Electronics</small><div class="fn-bar"><i class="warn" style="width:92%"></i></div></div>
+                    <span class="fn-num fn-num--hide-sm">380 KB/s</span>
+                    <span class="fn-num fn-num--hide-sm">28 KB/s</span>
+                    <span class="fn-pill fn-pill--warn">SD Cap</span>
+                  </div>
+                  <div class="fn-row">
+                    <div><b>Work Laptop</b><small>192.168.1.31 · Intel Corp</small><div class="fn-bar"><i style="width:36%"></i></div></div>
+                    <span class="fn-num fn-num--hide-sm">1.2 MB/s</span>
+                    <span class="fn-num fn-num--hide-sm">410 KB/s</span>
+                    <span class="fn-pill fn-pill--dim">Unrestricted</span>
+                  </div>
+                  <div class="fn-row">
+                    <div><b>Guest Phone</b><small>192.168.1.48 · Random MAC</small><div class="fn-bar"><i class="warn" style="width:81%"></i></div></div>
+                    <span class="fn-num fn-num--hide-sm">62 KB/s</span>
+                    <span class="fn-num fn-num--hide-sm">14 KB/s</span>
+                    <span class="fn-pill fn-pill--warn">Strict</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ly-piece ly-piece--note" aria-hidden="true">
+            <div class="fn-note__head">
+              <h5>Gaming Priority Preset</h5>
+              <span class="fn-pill">Active</span>
+            </div>
+            <div class="fn-note__line"><i>✓</i><span><b>Token bucket</b> active at sub-ms cadence</span></div>
+            <div class="fn-note__line"><i class="warn">!</i><span><b>Background hosts</b> capped at 180 KB/s</span></div>
+            <div class="fn-note__line"><i>✓</i><span><b>ARP Guard</b> monitoring gateway MAC</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Features + counter-rolls proof strip -->
+  <section class="section" id="features" aria-labelledby="features-h" style="--g-bg: var(--p-surface);">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="features-h">Shape every device on your LAN. <span class="muted">Real-time control without burst stalls.</span></h2>
+      </div>
+      <div class="fn-stats" data-moment="counter-rolls">
+        <div><p class="t-stat">5</p><p class="t-small muted">Built-in shaping presets</p></div>
+        <div><p class="t-stat">4</p><p class="t-small muted">Live runtime UI themes</p></div>
+        <div><p class="t-stat">365</p><p class="t-small muted">Days local history retention</p></div>
+        <div><p class="t-stat">0</p><p class="t-small muted">Telemetry bytes uploaded</p></div>
+      </div>
+      <div class="grid">
+        <article class="card span-4">
+          <h3>Token-bucket rate limiter</h3>
+          <p>Smooth sub-millisecond shaping with Throttle All, multi-device batch caps, and one-click presets.</p>
+          <div class="panel panel--inset">
+            <div class="fn-mini-list">
+              <div class="fn-mini-item"><span>Unrestricted</span><span>Full LAN</span></div>
+              <div class="fn-mini-item"><span>Gaming Priority</span><span>180 / 60 KB/s</span></div>
+              <div class="fn-mini-item"><span>SD Streaming</span><span>400 / 100 KB/s</span></div>
+            </div>
+          </div>
+        </article>
+        <article class="card span-4">
+          <h3>App &amp; website monitor</h3>
+          <p>Track per-process sockets, DNS queries, HTTP hosts, and TLS SNI domains with Windows Firewall blocks.</p>
+          <div class="panel panel--inset">
+            <div class="fn-mini-list">
+              <div class="fn-mini-item"><span>chrome.exe</span><span>TLS SNI · 443</span></div>
+              <div class="fn-mini-item"><span>steam.exe</span><span>UDP · 27015</span></div>
+              <div class="fn-mini-item"><span>spotify.exe</span><span>HTTPS · 443</span></div>
+            </div>
+          </div>
+        </article>
+        <article class="card span-4">
+          <h3>Local usage ledger</h3>
+          <p>MAC-indexed daily rollups for Today, Week, Month, and All-Time with one-click CSV report export.</p>
+          <div class="panel panel--inset">
+            <div class="fn-bars" role="img" aria-label="Seven-day stacked usage bar chart preview">
+              <div><i style="height:42%"></i><small>M</small></div>
+              <div><i style="height:68%"></i><small>T</small></div>
+              <div><i style="height:54%"></i><small>W</small></div>
+              <div><i style="height:88%"></i><small>T</small></div>
+              <div><i style="height:76%"></i><small>F</small></div>
+              <div><i style="height:95%"></i><small>S</small></div>
+              <div><i style="height:61%"></i><small>S</small></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Interactive Showcase & Live Theme Switcher -->
+  <section class="section" id="showcase" aria-labelledby="showcase-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="showcase-h">Explore the interface. <span class="muted">Switch between FishyNet's four live themes.</span></h2>
+      </div>
+      <div class="fn-theme-bar" role="group" aria-label="Preview FishyNet theme">
+        <button class="fn-theme-btn" type="button" data-theme="obsidian" aria-pressed="true">
+          <span class="fn-swatch" style="background:#2ec4b6"></span>Obsidian Cyan
+        </button>
+        <button class="fn-theme-btn" type="button" data-theme="graphite" aria-pressed="false">
+          <span class="fn-swatch" style="background:#34d399"></span>Graphite Mint
+        </button>
+        <button class="fn-theme-btn" type="button" data-theme="cobalt" aria-pressed="false">
+          <span class="fn-swatch" style="background:#5ab9fc"></span>Carbon Cobalt
+        </button>
+        <button class="fn-theme-btn" type="button" data-theme="onyx" aria-pressed="false">
+          <span class="fn-swatch" style="background:#e5e7eb"></span>Smoked Onyx
+        </button>
+      </div>
+      <div class="fn-showcase-grid" id="theme-preview">
+        <div class="fn-preview">
+          <div class="fn-win__bar">
+            <span class="fn-dots"><i></i><i></i><i></i></span>
+            <span id="preview-theme-label">Palette: Obsidian Cyan · Unit: MB/s</span>
+          </div>
+          <div style="padding:18px;display:grid;gap:10px;">
+            <div class="fn-row">
+              <div><b>Desktop Workstation</b><small>00:1A:2B:3C:4D:5E · Realtek GbE</small><div class="fn-bar"><i style="width:64%"></i></div></div>
+              <span class="fn-num">14.2 MB/s</span>
+              <span class="fn-num">1.8 MB/s</span>
+              <span class="fn-pill">Active</span>
+            </div>
+            <div class="fn-row">
+              <div><b>Media Console</b><small>A4:5E:60:11:22:33 · Sony Corp</small><div class="fn-bar"><i style="width:48%"></i></div></div>
+              <span class="fn-num">400 KB/s</span>
+              <span class="fn-num">42 KB/s</span>
+              <span class="fn-pill fn-pill--warn">Capped</span>
+            </div>
+            <div class="fn-row">
+              <div><b>Backup NAS</b><small>B8:27:EB:44:55:66 · Synology</small><div class="fn-bar"><i style="width:22%"></i></div></div>
+              <span class="fn-num">950 KB/s</span>
+              <span class="fn-num">3.1 MB/s</span>
+              <span class="fn-pill fn-pill--dim">Trusted</span>
+            </div>
+          </div>
+        </div>
+        <div class="fn-hud">
+          <div class="fn-hud__title">
+            <span>Mini HUD (Always on top)</span>
+            <span>LIVE</span>
+          </div>
+          <div class="fn-hud__metric">
+            <strong>15.5 MB/s</strong>
+            <span>Total LAN download · 4.9 MB/s upload</span>
+          </div>
+          <img class="fn-brand-banner" src="assets/fishynet-banner.png" alt="FishyNet project banner">
+        </div>
+      </div>
+      <div class="fn-gallery">
+        <img src="assets/showcase/app-monitor.jpg" alt="FishyNet App and Website Traffic Monitor interface showing process bandwidth bars and Windows Firewall Active status" width="1408" height="768" loading="lazy">
+        <img src="assets/showcase/usage-ledger.jpg" alt="FishyNet Historical Usage Ledger interface showing seven-day stacked bar chart and LAN traffic share donut chart" width="1408" height="768" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Architecture -->
+  <section class="section" id="architecture" aria-labelledby="arch-h" style="--g-bg: var(--p-surface);">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="arch-h">Built on native Npcap buffers. <span class="muted">Zero-allocation packet paths in .NET 10.</span></h2>
+      </div>
+      <div class="grid" style="align-items:start;">
+        <div class="fn-pipe span-7">
+          <div class="fn-pipe__step">
+            <span class="fn-pipe__num">01</span>
+            <div><b>Kernel Ring Buffer</b><small>Direct wpcap.dll capture via LibraryImport</small></div>
+            <span class="fn-pipe__tag">Npcap</span>
+          </div>
+          <div class="fn-pipe__step">
+            <span class="fn-pipe__num">02</span>
+            <div><b>Zero-Copy Header Parser</b><small>Span&lt;byte&gt; inspection for Ethernet, IPv4/IPv6, DNS, HTTP, TLS SNI</small></div>
+            <span class="fn-pipe__tag">0 alloc</span>
+          </div>
+          <div class="fn-pipe__step">
+            <span class="fn-pipe__num">03</span>
+            <div><b>Token-Bucket &amp; DNS Sinkhole</b><small>In-place header rewriting and suffix-trie domain matching</small></div>
+            <span class="fn-pipe__tag">Sub-ms</span>
+          </div>
+          <div class="fn-pipe__step">
+            <span class="fn-pipe__num">04</span>
+            <div><b>Hot-Only Daily History Store</b><small>Active day in RAM; cold partitions GZip-compressed after 7 days</small></div>
+            <span class="fn-pipe__tag">Local JSON</span>
+          </div>
+        </div>
+        <dl class="fn-specs span-5">
+          <div><dt>Runtime</dt><dd>.NET 10 WPF (net10.0-windows, x64)</dd></div>
+          <div><dt>Capture driver</dt><dd>Npcap (wpcap.dll) with built-in setup assistant</dd></div>
+          <div><dt>Firewall control</dt><dd>Injection-safe netsh rules (FishyNet_Block_*)</dd></div>
+          <div><dt>Installer</dt><dd>WiX v7 64-bit MSI and portable zip with SHA-256</dd></div>
+          <div><dt>Updates</dt><dd>WinGet package FishyNet.FishyNet &amp; GitHub Releases</dd></div>
+          <div><dt>License</dt><dd>MIT open-source repository</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Privacy & Local-First -->
+  <section class="section" id="privacy" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-h">Private by design. <span class="muted">Every packet stays on your machine.</span></h2>
+      </div>
+      <div class="grid">
+        <article class="fn-privacy-card span-4">
+          <h3>Local storage only</h3>
+          <p>Device ledgers, profiles, and daily app/domain partitions live strictly in <code>%LocalAppData%\FishyNet\</code>. Delete that folder to remove all stored data.</p>
+        </article>
+        <article class="fn-privacy-card span-4">
+          <h3>Two narrow outbound calls</h3>
+          <p>No analytics or tracking servers exist. FishyNet only queries GitHub for the latest release tag and, when requested, downloads Npcap from <code>npcap.com</code>.</p>
+        </article>
+        <article class="fn-privacy-card span-4">
+          <h3>Explicit user controls</h3>
+          <p>The Companion Web Server is off by default and PIN-protected. You control firewall rules, DNS blocklists, CSV exports, and history retention at any time.</p>
+        </article>
+      </div>
+      <div class="btn-row" style="margin-top:32px;">
+        <a class="btn btn--primary" href="privacy.html">Read privacy policy</a>
+        <a class="btn btn--secondary" href="https://github.com/Nader7x/FishyNet/blob/main/PRIVACY.md">View PRIVACY.md on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="closing footer--statement">
+  <div class="wrap">
+    <div class="closing__head" style="padding:72px 0;border-bottom:1px solid var(--fn-line);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px;">
+      <div>
+        <h2 style="margin:0;font-size:clamp(40px,6vw,72px);letter-spacing:-0.04em;line-height:1;">FishyNet</h2>
+        <p style="margin:12px 0 0;color:var(--muted);font-size:18px;">Open-source LAN control for Windows 10 and 11.</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="https://github.com/Nader7x/FishyNet/releases/latest">Download MSI</a>
+        <a class="btn btn--secondary" href="https://github.com/Nader7x/FishyNet">View source</a>
+      </div>
+    </div>
+    <div class="footer__legal" style="padding:24px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:14px;color:var(--muted);">
+      <span>© 2027 FishyNet · MIT License</span>
+      <span style="display:flex;flex-wrap:wrap;gap:20px;">
+        <a class="link" href="guide.html">Quickstart guide</a>
+        <a class="link" href="privacy.html">Privacy policy</a>
+        <a class="link" href="https://github.com/Nader7x/FishyNet/releases">Releases</a>
+        <a class="link" href="https://github.com/Nader7x/FishyNet/issues">Issues</a>
+        <a class="link" href="https://npcap.com/">Npcap</a>
+      </span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/system.js" defer></script>
+<script>
+(() => {
+  const palettes = {
+    obsidian: { label: 'Obsidian Cyan', bg: '#0d121d', card: '#141c2c', accent: '#2ec4b6', border: 'rgba(46, 196, 182, 0.30)' },
+    graphite: { label: 'Graphite Mint', bg: '#0f1412', card: '#17201c', accent: '#34d399', border: 'rgba(52, 211, 153, 0.30)' },
+    cobalt:   { label: 'Carbon Cobalt', bg: '#0b1019', card: '#131b2b', accent: '#5ab9fc', border: 'rgba(90, 185, 252, 0.30)' },
+    onyx:     { label: 'Smoked Onyx',   bg: '#101012', card: '#1a1b1e', accent: '#e5e7eb', border: 'rgba(229, 231, 235, 0.24)' }
+  };
+  const preview = document.getElementById('theme-preview');
+  const label = document.getElementById('preview-theme-label');
+  const buttons = document.querySelectorAll('.fn-theme-btn');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = palettes[btn.dataset.theme];
+      if (!p || !preview) return;
+      buttons.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      preview.style.setProperty('--sh-bg', p.bg);
+      preview.style.setProperty('--sh-card', p.card);
+      preview.style.setProperty('--sh-accent', p.accent);
+      preview.style.setProperty('--sh-border', p.border);
+      if (label) label.textContent = `Palette: ${p.label} · Unit: MB/s`;
+    });
+  });
+})();
+</script>
+</body>
+</html>

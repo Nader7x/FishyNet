@@ -2,9 +2,16 @@
   <img src="docs/assets/fishynet-banner.png" alt="FishyNet Banner" width="640" />
 </p>
 
-# FishyNet (Modern .NET 10 WPF Edition)
+# FishyNet v3.5.1 (Modern .NET 10 WPF Edition)
 
 High-performance LAN bandwidth shaper, real-time traffic analyzer, and historical device usage monitor for Windows (`net10.0-windows`, `x64`).
+
+<p align="center">
+  <a href="https://nader7x.github.io/FishyNet/">Website &amp; Live Theme Showcase</a> ·
+  <a href="https://nader7x.github.io/FishyNet/guide.html">Quickstart Guide</a> ·
+  <a href="PRIVACY.md">Privacy Policy</a> ·
+  <a href="https://github.com/Nader7x/FishyNet/releases/latest">Latest Release (v3.5.1)</a>
+</p>
 
 ## Key Capabilities
 
@@ -22,6 +29,15 @@ High-performance LAN bandwidth shaper, real-time traffic analyzer, and historica
   - Live per-device DNS query inspector & domain blocker
   - Continuous ICMP Ping RTT monitor & Wake-on-LAN (WoL) Magic Packet sender
   - Passive ARP Spoof / MITM security guard
+
+## Install
+
+- **MSI Installer (recommended):** Download `FishyNet-3.5.1-win-x64.msi` from [GitHub Releases](https://github.com/Nader7x/FishyNet/releases/latest).
+- **Portable ZIP:** Download `FishyNet-3.5.1-win-x64-portable.zip` (accompanied by SHA-256 checksum).
+- **WinGet** *(pending catalog submission [`microsoft/winget-pkgs#494341`](https://github.com/microsoft/winget-pkgs/pull/494341))*:
+  ```powershell
+  winget install FishyNet.FishyNet
+  ```
 
 ## Requirements
 
@@ -51,4 +67,9 @@ pwsh .\build-installer.ps1 -Configuration Release -OutputDir artifacts
 ## CI/CD & Releases
 
 - **Continuous Integration (`.github/workflows/ci.yml`)**: Automatically triggers on pushes and pull requests to `main` to build the solution, execute tests, and validate the WiX MSI installer package.
-- **GitHub Releases (`.github/workflows/release.yml`)**: Automatically publishes full releases on GitHub when a tag matching `v*` (e.g. `v3.3.3`) is pushed, or via manual `workflow_dispatch`. Generates both the standalone MSI installer and a portable zip archive accompanied by SHA-256 checksums.
+- **GitHub Releases (`.github/workflows/release.yml`)**: Automatically publishes full releases on GitHub when a tag matching `v*` (e.g. `v3.5.1`) is pushed, or via manual `workflow_dispatch`. Generates both the standalone MSI installer and a portable zip archive accompanied by SHA-256 checksums.
+- **GitHub Pages (`.github/workflows/pages.yml`)**: Automatically deploys `docs/` (landing page, live theme showcase, quickstart guide, and privacy policy) to [nader7x.github.io/FishyNet](https://nader7x.github.io/FishyNet/).
+
+## Privacy Policy
+
+FishyNet is local-first and collects zero telemetry. See [PRIVACY.md](PRIVACY.md) (or the [web version](https://nader7x.github.io/FishyNet/privacy.html)) for details on network metadata accessed, local storage (`%LocalAppData%\FishyNet\`), Npcap/Firewall interactions, retention, and user controls.

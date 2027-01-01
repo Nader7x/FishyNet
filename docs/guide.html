@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FishyNet Quickstart &amp; Troubleshooting Guide</title>
+<meta name="description" content="Install FishyNet, configure Npcap, set up Smart Schedules and DNS blocklists, export usage history, and clean up Windows Firewall rules.">
+<link rel="icon" href="assets/fishynet-icon.png" type="image/png">
+<meta name="theme-color" content="#0a0d14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<style>
+:root {
+  --p-bg: #0a0d14;
+  --p-surface: #131824;
+  --p-ink: #e9edf3;
+  --p-muted: #8891a1;
+  --p-accent: #5ab9fc;
+  --p-accent-ink: #0a0d14;
+  --p-action: #5ab9fc;
+  --p-action-ink: #0a0d14;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+body { background: var(--p-bg); color: var(--p-ink); }
+.guide { padding: 120px 0 80px; max-width: 860px; }
+.guide h1 { font-size: clamp(32px, 4vw, 48px); margin: 0 0 12px; letter-spacing: -0.03em; }
+.guide h2 { font-size: 24px; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid rgba(233, 237, 243, 0.12); }
+.guide h3 { font-size: 18px; margin: 24px 0 8px; color: var(--p-ink); }
+.guide p, .guide li { font-size: 16px; line-height: 1.65; color: #cfd6e2; }
+.guide ul, .guide ol { padding-left: 22px; }
+.guide code { font-family: var(--font-mono); font-size: 13px; color: #8fd3fe; background: #131824; padding: 2px 6px; border-radius: 3px; }
+.guide pre { background: #0d121d; border: 1px solid rgba(233, 237, 243, 0.12); border-radius: 4px; padding: 14px 16px; overflow-x: auto; }
+.guide pre code { background: none; padding: 0; color: #e9edf3; font-size: 13px; line-height: 1.5; }
+.guide__meta { color: var(--p-muted); font-family: var(--font-mono); font-size: 13px; margin-bottom: 24px; }
+.guide__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+.guide__card { background: #131824; border: 1px solid rgba(233, 237, 243, 0.12); border-radius: 6px; padding: 16px; }
+.guide__card b { display: block; margin-bottom: 6px; color: var(--p-ink); font-size: 15px; }
+.guide__card span { font-size: 14px; color: #b8c1d1; line-height: 1.5; display: block; }
+.nav__logo-img { width: 24px; height: 24px; border-radius: 4px; display: block; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="index.html">
+      <img class="nav__logo-img" src="assets/fishynet-icon.png" alt="FishyNet icon" width="24" height="24">
+      FishyNet
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="index.html#features">Features</a></div>
+      <div class="nav__item"><a class="nav__link" href="index.html#showcase">Showcase</a></div>
+      <div class="nav__item"><a class="nav__link" href="guide.html" aria-current="page">Guide</a></div>
+      <div class="nav__item"><a class="nav__link" href="privacy.html">Privacy</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="https://github.com/Nader7x/FishyNet/releases/latest">Download MSI</a>
+    </div>
+  </div>
+</header>
+
+<main id="top" class="wrap guide">
+  <h1>Quickstart &amp; Troubleshooting Guide</h1>
+  <p class="guide__meta">FishyNet v3.5.1 · Windows 10 / 11 (x64) · Administrator required</p>
+  <p>Everything you need to install FishyNet, set up Npcap, configure shaping presets, manage firewall rules, and remove local data cleanly.</p>
+
+  <h2>1. Installation</h2>
+  <h3>Option A: Windows Installer (MSI)</h3>
+  <ol>
+    <li>Download <code>FishyNet-3.5.1-win-x64.msi</code> from <a class="link" href="https://github.com/Nader7x/FishyNet/releases/latest">GitHub Releases</a>.</li>
+    <li>Run the MSI to install per-machine with Start Menu and Desktop shortcuts.</li>
+    <li>Accept the UAC prompt when launching FishyNet (raw packet capture requires Administrator privileges).</li>
+  </ol>
+
+  <h3>Option B: Portable ZIP</h3>
+  <p>Extract <code>FishyNet-3.5.1-win-x64-portable.zip</code> to any folder and run <code>FishyNet.exe</code> as Administrator. Verify integrity with the matching <code>.sha256</code> file.</p>
+
+  <h3>Option C: WinGet (pending catalog merge)</h3>
+  <pre><code>winget install FishyNet.FishyNet</code></pre>
+
+  <h2>2. Npcap driver setup</h2>
+  <p>FishyNet wraps <code>wpcap.dll</code> directly from Npcap kernel ring buffers. On first launch, if Npcap is not detected, FishyNet offers one-click setup:</p>
+  <ul>
+    <li>Downloads the official installer directly from <code>https://npcap.com/</code> into <code>%TEMP%\FishyNet\</code> and removes it after setup finishes.</li>
+    <li>If direct download fails, falls back to <code>winget install --id Insecure.Npcap</code> or opens <code>https://npcap.com/#download</code>.</li>
+  </ul>
+  <p><strong>Tip:</strong> Leave the default <em>Install Npcap in WinPcap API-compatible Mode</em> option checked if you also run legacy capture tools.</p>
+
+  <h2>3. Shaping presets</h2>
+  <div class="guide__grid">
+    <div class="guide__card"><b>Unrestricted</b><span>Full LAN speed (0 KB/s cap).</span></div>
+    <div class="guide__card"><b>Gaming Priority</b><span>Caps background hosts to 180 KB/s down / 60 KB/s up for low latency.</span></div>
+    <div class="guide__card"><b>SD Streaming</b><span>Caps to 400 KB/s down / 100 KB/s up (~3.2 Mbps).</span></div>
+    <div class="guide__card"><b>Strict Throttle</b><span>Light browsing only: 64 KB/s down / 32 KB/s up.</span></div>
+    <div class="guide__card"><b>Quarantine (Block)</b><span>Drops all forwarded packets and DNS queries for the device.</span></div>
+  </div>
+
+  <h2>4. App Monitor, DNS blocklists &amp; Smart Schedules</h2>
+  <ul>
+    <li><strong>Per-app Windows Firewall blocking:</strong> Blocking an app creates deterministic rules prefixed with <code>FishyNet_Block_</code> via injection-safe <code>netsh advfirewall</code> calls. Protected system binaries (<code>svchost.exe</code>, <code>lsass.exe</code>, etc.) are excluded.</li>
+    <li><strong>Offline DNS blocklist packs:</strong> Enable built-in suffix-trie packs (Ads &amp; Trackers, Malware &amp; Phishing, Social Media, Gaming &amp; Streaming, Adult Content) or add temporary allowlists for 15 minutes or 1 hour.</li>
+    <li><strong>Local Companion HUD:</strong> Off by default. When enabled, a PIN-protected local HTTP page lets you check live speeds and toggle Gaming Boost or Redirection from a phone on the same LAN.</li>
+  </ul>
+
+  <h2>5. Clearing firewall rules &amp; local data</h2>
+  <p>All history and settings live locally in <code>%LocalAppData%\FishyNet\</code>:</p>
+  <ul>
+    <li><code>usage_history.json</code>: MAC-indexed daily device usage ledger.</li>
+    <li><code>profiles.json</code>: nicknames, bandwidth caps, quotas, smart rules, and UI preferences.</li>
+    <li><code>history\app-YYYY-MM-DD.json[.gz]</code>: daily per-app and per-website history (compressed after 7 days, retained up to 365 days).</li>
+  </ul>
+  <p>To inspect or remove any remaining FishyNet firewall rules manually in an Administrator PowerShell prompt:</p>
+  <pre><code># List FishyNet firewall rules
+Get-NetFirewallRule -DisplayName "FishyNet_Block_*"
+
+# Remove all FishyNet firewall rules
+Get-NetFirewallRule -DisplayName "FishyNet_Block_*" | Remove-NetFirewallRule</code></pre>
+
+  <h2>6. Frequently asked questions</h2>
+  <h3>Does FishyNet upload any browsing history or telemetry?</h3>
+  <p>No. See the <a class="link" href="privacy.html">Privacy Policy</a>. The only outbound requests are a startup GitHub release check and optional user-initiated Npcap download.</p>
+
+  <h3>Why does switching Wi-Fi/Ethernet not require a restart?</h3>
+  <p>Dynamic Network Adapter Discovery detects newly connected interfaces and refreshes gateway/IP metadata automatically at runtime.</p>
+
+  <h3>Where do I report bugs or request features?</h3>
+  <p>Open an issue at <a class="link" href="https://github.com/Nader7x/FishyNet/issues">github.com/Nader7x/FishyNet/issues</a>. You can attach an anonymized Diagnostics ZIP exported from the app (excludes MACs, browsing history, and domain lists).</p>
+</main>
+
+<script src="assets/system.js" defer></script>
+</body>
+</html>
