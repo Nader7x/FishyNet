@@ -10,9 +10,9 @@ namespace FishyNet.Controls;
 /// </summary>
 public sealed class SparklineControl : FrameworkElement
 {
-    private static readonly Color DefaultPrimaryColor = Color.FromRgb(56, 189, 248);
-    private static readonly Color DefaultSecondaryColor = Color.FromRgb(167, 139, 250);
-    private static readonly Color DefaultGridColor = Color.FromArgb(32, 148, 163, 184);
+    private static readonly Color DefaultPrimaryColor = Color.FromRgb(46, 196, 182);
+    private static readonly Color DefaultSecondaryColor = Color.FromRgb(90, 185, 252);
+    private static readonly Color DefaultGridColor = Color.FromArgb(24, 233, 237, 243);
 
     private static readonly Brush DefaultPrimaryBrush = ControlRenderHelper.CreateFrozenSolidBrush(DefaultPrimaryColor);
     private static readonly Brush DefaultSecondaryBrush = ControlRenderHelper.CreateFrozenSolidBrush(DefaultSecondaryColor);

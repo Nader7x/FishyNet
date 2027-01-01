@@ -9,19 +9,19 @@
          Deep indigo-plum translucent frosted glass with electric violet & cyan
          ========================================================================= -->
 
-    <Color x:Key="WindowBackdropColor">#6B0A0714</Color>
-    <Color x:Key="WindowSolidFallbackColor">#FF0A0714</Color>
-    <Color x:Key="GlassPrimaryColor">#42130D24</Color>
-    <Color x:Key="GlassElevatedColor">#611C1333</Color>
-    <Color x:Key="GlassHoverColor">#78271B45</Color>
-    <Color x:Key="SpecularTopLeftColor">#5CE9D5FF</Color>
-    <Color x:Key="BorderEdgeColor">#30F3E8FF</Color>
-    <Color x:Key="SubtleBorderColor">#1CFFFFFF</Color>
-    <Color x:Key="ControlFillColor">#420D091A</Color>
-    <Color x:Key="RowHoverColor">#26271B45</Color>
-    <Color x:Key="RowSelectedColor">#36A855F7</Color>
-    <Color x:Key="DataGridGridLineColor">#12FFFFFF</Color>
-    <Color x:Key="TooltipBgColor">#D90E091C</Color>
+    <Color x:Key="WindowBackdropColor">#EB0C0916</Color>
+    <Color x:Key="WindowSolidFallbackColor">#FF0C0916</Color>
+    <Color x:Key="GlassPrimaryColor">#F2150F26</Color>
+    <Color x:Key="GlassElevatedColor">#FA1D1534</Color>
+    <Color x:Key="GlassHoverColor">#FF261C42</Color>
+    <Color x:Key="SpecularTopLeftColor">#22E9D5FF</Color>
+    <Color x:Key="BorderEdgeColor">#26F3E8FF</Color>
+    <Color x:Key="SubtleBorderColor">#16FFFFFF</Color>
+    <Color x:Key="ControlFillColor">#FF0F0B1C</Color>
+    <Color x:Key="RowHoverColor">#38261C42</Color>
+    <Color x:Key="RowSelectedColor">#26A855F7</Color>
+    <Color x:Key="DataGridGridLineColor">#10FFFFFF</Color>
+    <Color x:Key="TooltipBgColor">#F50F0B1C</Color>
 
     <Color x:Key="ActiveAccentColor">#FFA855F7</Color>
     <Color x:Key="ActiveAccentDimColor">#30A855F7</Color>
@@ -57,26 +57,22 @@
     <SolidColorBrush x:Key="WindowBackdropBrush" Color="{StaticResource WindowBackdropColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="WindowSolidFallbackBrush" Color="{StaticResource WindowSolidFallbackColor}" po:Freeze="True" />
 
-    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#4D1A1230" Offset="0.0" />
-        <GradientStop Color="#38130D24" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#F518112B" Offset="0.0" />
+        <GradientStop Color="#F2130E22" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#6E241942" Offset="0.0" />
-        <GradientStop Color="#581C1333" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FA21183B" Offset="0.0" />
+        <GradientStop Color="#F518112B" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#85302154" Offset="0.0" />
-        <GradientStop Color="#70271B45" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FF2B204A" Offset="0.0" />
+        <GradientStop Color="#FF21183B" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSpecularRimBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="{StaticResource SpecularTopLeftColor}" Offset="0.0" />
-        <GradientStop Color="{StaticResource SubtleBorderColor}" Offset="0.48" />
-        <GradientStop Color="{StaticResource BorderEdgeColor}" Offset="1.0" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassSpecularRimBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />
 
     <SolidColorBrush x:Key="BorderEdgeBrush" Color="{StaticResource BorderEdgeColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="SubtleBorderBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />

@@ -14,11 +14,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Sub-toolbar (Tabs, Source Filter, Counters, Search, Clear History + Usage Period) -->
+        <!-- Row 0: Sub-toolbar (Tabs, Source Filter, Firewall Status Pill, Counters, Search, Clear History + Usage Period) -->
         <Border Grid.Row="0"
                 Style="{StaticResource FrostedGlassCardStyle}"
-                CornerRadius="14"
-                Padding="10,7"
+                CornerRadius="{StaticResource RadiusCard}"
+                Padding="12,8"
                 Margin="0,0,0,10">
             <StackPanel>
                 <Grid>
@@ -29,93 +29,87 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Segmented Section Tabs -->
-                <Border Grid.Column="0"
-                        Background="{DynamicResource ControlFillBrush}"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="3">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
-                                themes:ThemeManager.IsActive="{Binding IsAppsTab}"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Apps"
-                                Padding="12,5"
-                                Content="Apps" />
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
-                                themes:ThemeManager.IsActive="{Binding IsWebsitesTab}"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Websites"
-                                Padding="12,5"
-                                Margin="2,0,0,0"
-                                Content="Websites / Domains" />
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
-                                themes:ThemeManager.IsActive="{Binding IsTrafficTypesTab}"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="TrafficTypes"
-                                Padding="12,5"
-                                Margin="2,0,0,0"
-                                Content="Traffic Types" />
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
-                                themes:ThemeManager.IsActive="{Binding IsAlertsTab}"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Alerts"
-                                Padding="12,5"
-                                Margin="2,0,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Alerts" VerticalAlignment="Center" />
-                                <Border Margin="6,0,0,0"
-                                        Padding="6,1"
-                                        CornerRadius="9"
-                                        Background="{DynamicResource WarnSurfaceBrush}"
-                                        BorderBrush="{DynamicResource WarnAccentBrush}"
-                                        BorderThickness="1"
-                                        Visibility="{Binding HasUnacknowledgedAlerts, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding UnacknowledgedAlertCount}"
-                                               FontFamily="{StaticResource MonoFont}"
-                                               FontSize="10"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource WarnAccentBrush}" />
-                                </Border>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Border>
+                <!-- Sleek Borderless Underline Section Tabs -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SleekUnderlineTabButtonStyle}"
+                            themes:ThemeManager.IsActive="{Binding IsAppsTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="Apps"
+                            Content="Apps" />
+                    <Button Style="{StaticResource SleekUnderlineTabButtonStyle}"
+                            themes:ThemeManager.IsActive="{Binding IsWebsitesTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="Websites"
+                            Content="Websites / Domains" />
+                    <Button Style="{StaticResource SleekUnderlineTabButtonStyle}"
+                            themes:ThemeManager.IsActive="{Binding IsTrafficTypesTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="TrafficTypes"
+                            Content="Traffic Types" />
+                    <Button Style="{StaticResource SleekUnderlineTabButtonStyle}"
+                            themes:ThemeManager.IsActive="{Binding IsAlertsTab}"
+                            Command="{Binding SelectTabCommand}"
+                            CommandParameter="Alerts">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Alerts" VerticalAlignment="Center" />
+                            <Border Margin="6,0,0,0"
+                                    Padding="5,1"
+                                    CornerRadius="4"
+                                    Background="{DynamicResource WarnSurfaceBrush}"
+                                    Visibility="{Binding HasUnacknowledgedAlerts, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding UnacknowledgedAlertCount}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource WarnAccentBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
 
-                <!-- Source Filter Pills (All LAN Devices vs This PC) -->
+                <!-- Sleek Borderless Source Switcher (All LAN Devices vs This PC) -->
                 <Border Grid.Column="1"
-                        Margin="10,0,0,0"
+                        Margin="14,0,0,0"
                         Background="{DynamicResource ControlFillBrush}"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="3">
+                        BorderThickness="0"
+                        CornerRadius="{StaticResource RadiusControl}"
+                        Padding="2"
+                        VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
+                        <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                 themes:ThemeManager.IsActive="{Binding IsAllLanSource}"
                                 Command="{Binding SetSourceFilterCommand}"
                                 CommandParameter="All"
-                                Padding="11,5"
-                                FontSize="11.5"
                                 Content="All LAN Devices" />
-                        <Button Style="{StaticResource GlassSegmentButtonStyle}"
+                        <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                 themes:ThemeManager.IsActive="{Binding IsThisPcSource}"
                                 Command="{Binding SetSourceFilterCommand}"
                                 CommandParameter="ThisPC"
-                                Padding="11,5"
-                                FontSize="11.5"
-                                Margin="2,0,0,0"
                                 Content="This PC" />
                     </StackPanel>
                 </Border>
 
-                <!-- Live Summary Micro-Telemetry -->
+                <!-- Live Summary Micro-Telemetry & Windows Firewall Active Status Pill -->
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             VerticalAlignment="Center"
                             HorizontalAlignment="Right"
                             Margin="12,0">
+                    <Border Margin="0,0,8,0"
+                            Padding="9,4"
+                            CornerRadius="{StaticResource RadiusBadge}"
+                            Background="{DynamicResource HealthySurfaceBrush}"
+                            BorderBrush="{DynamicResource HealthyAccentBrush}"
+                            BorderThickness="1"
+                            ToolTip="Windows Defender Firewall per-app rule engine (FishyNet_Block_*) ready">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource HealthyAccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Windows Firewall Active"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource HealthyAccentBrush}" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource GlassPillBadgeStyle}" Margin="0,0,6,0" Padding="9,4">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding ActiveAppCount}"
@@ -291,7 +285,7 @@
 
         <!-- Row 1: Contextual Security / First-Access Alert Banner -->
         <Border Grid.Row="1"
-                CornerRadius="12"
+                CornerRadius="{StaticResource RadiusCard}"
                 BorderThickness="1"
                 Padding="12,8"
                 Margin="0,0,0,10"
@@ -365,10 +359,10 @@
             </Grid>
         </Border>
 
-        <!-- Row 2: Hero Frosted Card — Live Stacked Traffic Timeline & Time Machine -->
+        <!-- Row 2: Hero Card — Live Stacked Traffic Timeline & Time Machine -->
         <Border Grid.Row="2"
                 Style="{StaticResource FrostedGlassCardStyle}"
-                CornerRadius="14"
+                CornerRadius="{StaticResource RadiusCard}"
                 Padding="14,10"
                 Margin="0,0,0,10">
             <Grid>
@@ -484,44 +478,34 @@
 
                     <Border Grid.Column="2"
                             Background="{DynamicResource ControlFillBrush}"
-                            BorderBrush="{DynamicResource SubtleBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="13"
-                            Padding="3">
+                            BorderThickness="0"
+                            CornerRadius="{StaticResource RadiusControl}"
+                            Padding="2">
                         <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource GlassChipButtonStyle}"
+                            <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                     themes:ThemeManager.IsActive="{Binding IsLiveWindow}"
                                     Command="{Binding SelectTimeWindowCommand}"
                                     CommandParameter="Live"
-                                    Padding="11,3"
                                     Content="Live" />
-                            <Button Style="{StaticResource GlassChipButtonStyle}"
+                            <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                     themes:ThemeManager.IsActive="{Binding IsFiveMinutesWindow}"
                                     Command="{Binding SelectTimeWindowCommand}"
                                     CommandParameter="5m"
-                                    Padding="11,3"
-                                    Margin="3,0,0,0"
                                     Content="5m" />
-                            <Button Style="{StaticResource GlassChipButtonStyle}"
+                            <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                     themes:ThemeManager.IsActive="{Binding IsOneHourWindow}"
                                     Command="{Binding SelectTimeWindowCommand}"
                                     CommandParameter="1h"
-                                    Padding="11,3"
-                                    Margin="3,0,0,0"
                                     Content="1h" />
-                            <Button Style="{StaticResource GlassChipButtonStyle}"
+                            <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                     themes:ThemeManager.IsActive="{Binding IsTwentyFourHoursWindow}"
                                     Command="{Binding SelectTimeWindowCommand}"
                                     CommandParameter="24h"
-                                    Padding="11,3"
-                                    Margin="3,0,0,0"
                                     Content="24h" />
-                            <Button Style="{StaticResource GlassChipButtonStyle}"
+                            <Button Style="{StaticResource SleekSegmentItemButtonStyle}"
                                     themes:ThemeManager.IsActive="{Binding IsSevenDaysWindow}"
                                     Command="{Binding SelectTimeWindowCommand}"
                                     CommandParameter="7d"
-                                    Padding="11,3"
-                                    Margin="3,0,0,0"
                                     Content="7d" />
                         </StackPanel>
                     </Border>
@@ -533,7 +517,7 @@
         <Grid Grid.Row="3">
             <!-- TAB 1: APPLICATIONS -->
             <Border Style="{StaticResource FrostedGlassCardStyle}"
-                    CornerRadius="14"
+                    CornerRadius="{StaticResource RadiusCard}"
                     Padding="0"
                     Visibility="{Binding IsAppsTab, Converter={StaticResource BoolToVis}}">
                 <Grid themes:ThemeManager.ClipCornerRadius="{StaticResource RadiusCardClipValue}">
@@ -724,7 +708,7 @@
 
             <!-- TAB 2: WEBSITES / DOMAINS -->
             <Border Style="{StaticResource FrostedGlassCardStyle}"
-                    CornerRadius="14"
+                    CornerRadius="{StaticResource RadiusCard}"
                     Padding="0"
                     Visibility="{Binding IsWebsitesTab, Converter={StaticResource BoolToVis}}">
                 <Grid themes:ThemeManager.ClipCornerRadius="{StaticResource RadiusCardClipValue}">
@@ -839,7 +823,7 @@
 
             <!-- TAB 3: TRAFFIC TYPES BREAKDOWN -->
             <Border Style="{StaticResource FrostedGlassCardStyle}"
-                    CornerRadius="14"
+                    CornerRadius="{StaticResource RadiusCard}"
                     Padding="0"
                     Visibility="{Binding IsTrafficTypesTab, Converter={StaticResource BoolToVis}}">
                 <Grid themes:ThemeManager.ClipCornerRadius="{StaticResource RadiusCardClipValue}">
@@ -967,7 +951,7 @@
 
             <!-- TAB 4: ALERTS FEED -->
             <Border Style="{StaticResource FrostedGlassCardStyle}"
-                    CornerRadius="14"
+                    CornerRadius="{StaticResource RadiusCard}"
                     Padding="0"
                     Visibility="{Binding IsAlertsTab, Converter={StaticResource BoolToVis}}">
                 <Grid themes:ThemeManager.ClipCornerRadius="{StaticResource RadiusCardClipValue}">

@@ -9,19 +9,19 @@
          Warm dark volcanic glass with golden amber & coral accents
          ========================================================================= -->
 
-    <Color x:Key="WindowBackdropColor">#6B0D0906</Color>
-    <Color x:Key="WindowSolidFallbackColor">#FF0D0906</Color>
-    <Color x:Key="GlassPrimaryColor">#4218110C</Color>
-    <Color x:Key="GlassElevatedColor">#61241A12</Color>
-    <Color x:Key="GlassHoverColor">#78322419</Color>
-    <Color x:Key="SpecularTopLeftColor">#5CFEF3C7</Color>
-    <Color x:Key="BorderEdgeColor">#30FEF3C7</Color>
-    <Color x:Key="SubtleBorderColor">#1CFFFFFF</Color>
-    <Color x:Key="ControlFillColor">#42120C08</Color>
-    <Color x:Key="RowHoverColor">#26322419</Color>
-    <Color x:Key="RowSelectedColor">#36F59E0B</Color>
-    <Color x:Key="DataGridGridLineColor">#12FFFFFF</Color>
-    <Color x:Key="TooltipBgColor">#D9140E0A</Color>
+    <Color x:Key="WindowBackdropColor">#EB110C08</Color>
+    <Color x:Key="WindowSolidFallbackColor">#FF110C08</Color>
+    <Color x:Key="GlassPrimaryColor">#F21B140E</Color>
+    <Color x:Key="GlassElevatedColor">#FA241A12</Color>
+    <Color x:Key="GlassHoverColor">#FF2E2218</Color>
+    <Color x:Key="SpecularTopLeftColor">#22FEF3C7</Color>
+    <Color x:Key="BorderEdgeColor">#26FEF3C7</Color>
+    <Color x:Key="SubtleBorderColor">#16FFFFFF</Color>
+    <Color x:Key="ControlFillColor">#FF140E09</Color>
+    <Color x:Key="RowHoverColor">#382E2218</Color>
+    <Color x:Key="RowSelectedColor">#26F59E0B</Color>
+    <Color x:Key="DataGridGridLineColor">#10FFFFFF</Color>
+    <Color x:Key="TooltipBgColor">#F5140E09</Color>
 
     <Color x:Key="ActiveAccentColor">#FFF59E0B</Color>
     <Color x:Key="ActiveAccentDimColor">#30F59E0B</Color>
@@ -57,26 +57,22 @@
     <SolidColorBrush x:Key="WindowBackdropBrush" Color="{StaticResource WindowBackdropColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="WindowSolidFallbackBrush" Color="{StaticResource WindowSolidFallbackColor}" po:Freeze="True" />
 
-    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#4D211810" Offset="0.0" />
-        <GradientStop Color="#3818110C" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#F51E1610" Offset="0.0" />
+        <GradientStop Color="#F219120D" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#6E2E2116" Offset="0.0" />
-        <GradientStop Color="#58241A12" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FA281D14" Offset="0.0" />
+        <GradientStop Color="#F51E1610" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#853D2C1E" Offset="0.0" />
-        <GradientStop Color="#70322419" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FF33261B" Offset="0.0" />
+        <GradientStop Color="#FF281D14" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSpecularRimBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="{StaticResource SpecularTopLeftColor}" Offset="0.0" />
-        <GradientStop Color="{StaticResource SubtleBorderColor}" Offset="0.48" />
-        <GradientStop Color="{StaticResource BorderEdgeColor}" Offset="1.0" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassSpecularRimBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />
 
     <SolidColorBrush x:Key="BorderEdgeBrush" Color="{StaticResource BorderEdgeColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="SubtleBorderBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />

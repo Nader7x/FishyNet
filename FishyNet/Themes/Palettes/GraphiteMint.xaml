@@ -9,31 +9,31 @@
          Neutral charcoal SOC stealth with crisp mint/teal & orchid accents
          ========================================================================= -->
 
-    <Color x:Key="WindowBackdropColor">#6B08090B</Color>
-    <Color x:Key="WindowSolidFallbackColor">#FF08090B</Color>
-    <Color x:Key="GlassPrimaryColor">#420F1114</Color>
-    <Color x:Key="GlassElevatedColor">#61171A1F</Color>
-    <Color x:Key="GlassHoverColor">#7820242B</Color>
-    <Color x:Key="SpecularTopLeftColor">#52D1FAE5</Color>
-    <Color x:Key="BorderEdgeColor">#2EFFFFFF</Color>
-    <Color x:Key="SubtleBorderColor">#1CFFFFFF</Color>
-    <Color x:Key="ControlFillColor">#420A0B0E</Color>
-    <Color x:Key="RowHoverColor">#2620242B</Color>
-    <Color x:Key="RowSelectedColor">#3610B981</Color>
-    <Color x:Key="DataGridGridLineColor">#12FFFFFF</Color>
-    <Color x:Key="TooltipBgColor">#D90C0E12</Color>
+    <Color x:Key="WindowBackdropColor">#EB0C100E</Color>
+    <Color x:Key="WindowSolidFallbackColor">#FF0C100E</Color>
+    <Color x:Key="GlassPrimaryColor">#F2131916</Color>
+    <Color x:Key="GlassElevatedColor">#FA19211D</Color>
+    <Color x:Key="GlassHoverColor">#FF212B26</Color>
+    <Color x:Key="SpecularTopLeftColor">#22D1FAE5</Color>
+    <Color x:Key="BorderEdgeColor">#26E9EDF3</Color>
+    <Color x:Key="SubtleBorderColor">#16E9EDF3</Color>
+    <Color x:Key="ControlFillColor">#FF0E1311</Color>
+    <Color x:Key="RowHoverColor">#38212B26</Color>
+    <Color x:Key="RowSelectedColor">#2634D399</Color>
+    <Color x:Key="DataGridGridLineColor">#10E9EDF3</Color>
+    <Color x:Key="TooltipBgColor">#F50E1311</Color>
 
-    <Color x:Key="ActiveAccentColor">#FF10B981</Color>
-    <Color x:Key="ActiveAccentDimColor">#2E10B981</Color>
+    <Color x:Key="ActiveAccentColor">#FF34D399</Color>
+    <Color x:Key="ActiveAccentDimColor">#2434D399</Color>
     <Color x:Key="ActiveAccentForegroundColor">#FF02160C</Color>
 
     <Color x:Key="TextPrimaryColor">#FFF4F6F8</Color>
     <Color x:Key="TextSecondaryColor">#FFABB6C2</Color>
-    <Color x:Key="TextMutedColor">#FF8894A0</Color>
+    <Color x:Key="TextMutedColor">#FF808C98</Color>
 
-    <Color x:Key="RxColor">#FF2DD4BF</Color>
-    <Color x:Key="TxColor">#FFE879F9</Color>
-    <Color x:Key="WarnColor">#FFFACC15</Color>
+    <Color x:Key="RxColor">#FF34D399</Color>
+    <Color x:Key="TxColor">#FF5AB9FC</Color>
+    <Color x:Key="WarnColor">#FFF29F6D</Color>
     <Color x:Key="DangerColor">#FFFB7185</Color>
     <Color x:Key="HealthyColor">#FF34D399</Color>
     <Color x:Key="AppMonitorColor">#FF34D399</Color>
@@ -57,26 +57,22 @@
     <SolidColorBrush x:Key="WindowBackdropBrush" Color="{StaticResource WindowBackdropColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="WindowSolidFallbackBrush" Color="{StaticResource WindowSolidFallbackColor}" po:Freeze="True" />
 
-    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#4D14171B" Offset="0.0" />
-        <GradientStop Color="#380F1114" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#F5151C19" Offset="0.0" />
+        <GradientStop Color="#F2111714" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#6E1D2128" Offset="0.0" />
-        <GradientStop Color="#58171A1F" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FA1B2420" Offset="0.0" />
+        <GradientStop Color="#F5151C19" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#85272C35" Offset="0.0" />
-        <GradientStop Color="#7020242B" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FF232E29" Offset="0.0" />
+        <GradientStop Color="#FF1B2420" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSpecularRimBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="{StaticResource SpecularTopLeftColor}" Offset="0.0" />
-        <GradientStop Color="{StaticResource SubtleBorderColor}" Offset="0.48" />
-        <GradientStop Color="{StaticResource BorderEdgeColor}" Offset="1.0" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassSpecularRimBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />
 
     <SolidColorBrush x:Key="BorderEdgeBrush" Color="{StaticResource BorderEdgeColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="SubtleBorderBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />

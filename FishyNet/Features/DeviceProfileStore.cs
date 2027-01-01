@@ -56,6 +56,7 @@ public sealed class AppPreferences
     public List<string> BlockedAppPaths { get; set; } = [];
     public List<SavedSmartRuleState> SmartRules { get; set; } = [];
     public List<string> EnabledBlocklistPacks { get; set; } = [];
+    public bool ApplyDnsSinkholeToHostPc { get; set; }
     public bool IntruderGuardEnabled { get; set; }
     public int IntruderGuestCapKBps { get; set; }
     public int IspBillingCycleStartDay { get; set; } = 1;

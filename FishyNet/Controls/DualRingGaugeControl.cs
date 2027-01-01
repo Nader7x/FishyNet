@@ -12,8 +12,8 @@ namespace FishyNet.Controls;
 public sealed class DualRingGaugeControl : FrameworkElement
 {
     private static readonly Brush DefaultTrackBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromArgb(50, 148, 163, 184));
-    private static readonly Brush DefaultDownloadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(56, 189, 248));
-    private static readonly Brush DefaultUploadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(167, 139, 250));
+    private static readonly Brush DefaultDownloadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(46, 196, 182));
+    private static readonly Brush DefaultUploadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(90, 185, 252));
     private static readonly Brush DefaultGlyphBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(248, 250, 252));
     private static readonly Typeface GlyphTypeface = new(new FontFamily("Segoe UI Emoji, Segoe UI, sans-serif"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 

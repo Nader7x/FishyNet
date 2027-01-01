@@ -159,4 +159,32 @@ public sealed class DnsBlocklistService
     }
 
     public void RecordBlockedQuery() => Interlocked.Increment(ref _blockedQueryCount);
+
+    /// <summary>
+    /// Returns the deduplicated list of domains belonging to all currently enabled sinkhole packs.
+    /// </summary>
+    public IReadOnlyList<string> GetEnabledDomains()
+    {
+        if (_enabledPackIds.IsEmpty)
+        {
+            return [];
+        }
+
+        var domains = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string packId in _enabledPackIds.Keys)
+        {
+            if (_packMatchers.TryGetValue(packId, out var entry))
+            {
+                foreach (string d in entry.Pack.Domains)
+                {
+                    if (!IsTemporarilyAllowed(d))
+                    {
+                        domains.Add(d);
+                    }
+                }
+            }
+        }
+
+        return [.. domains];
+    }
 }

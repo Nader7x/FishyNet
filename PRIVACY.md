@@ -63,6 +63,7 @@ Only two narrow outbound network requests exist in the application:
 - **Npcap (`wpcap.dll`):** Loaded from `C:\Windows\System32\Npcap\wpcap.dll` (or `C:\Windows\System32\wpcap.dll` fallback). Npcap is third-party software governed by its own license and privacy terms at https://npcap.com/.
 - **Administrator Privileges:** Required (via `app.manifest`) for raw packet capture, LAN bandwidth shaping, ARP spoof detection, and Windows Firewall rule management.
 - **Windows Firewall Rules:** Per-application blocking uses `netsh advfirewall` with injection-safe argument lists to create and remove rules prefixed with `FishyNet_Block_`. No unrelated firewall rules are modified.
+- **Opt-In Local Windows `hosts` File Sinkhole:** Disabled by default. When you enable **Apply DNS Sinkhole to This PC**, FishyNet writes a cleanly tagged block (`# BEGIN FishyNet Sinkhole` ... `# END FishyNet Sinkhole`) in `%SystemRoot%\System32\drivers\etc\hosts` and flushes the Windows DNS cache (`ipconfig /flushdns`). Existing user entries outside the markers are preserved untouched, and disabling the option removes the entire managed block.
 
 ---
 
@@ -80,7 +81,8 @@ FishyNet does **not** write persistent background log files to disk during norma
   1. Close FishyNet.
   2. Delete the folder `%LocalAppData%\FishyNet\` (and `%LocalAppData%\SelfishNetV3\` if present from an older install).
   3. To remove any remaining per-app firewall block rules, either unblock apps in FishyNet before uninstalling or remove rules matching `FishyNet_Block_*` via Windows Defender Firewall.
-  4. Manually delete any CSV, JSON, or Diagnostics ZIP files you previously exported to other folders.
+  4. If you enabled **Apply DNS Sinkhole to This PC**, uncheck it before uninstalling (or remove the `# BEGIN FishyNet Sinkhole` ... `# END FishyNet Sinkhole` block from `%SystemRoot%\System32\drivers\etc\hosts`).
+  5. Manually delete any CSV, JSON, or Diagnostics ZIP files you previously exported to other folders.
 
 ---
 

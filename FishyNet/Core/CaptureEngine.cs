@@ -58,6 +58,7 @@ public sealed class CaptureEngine : IDisposable
     private readonly object _observerLock = new();
 
     private volatile IPacketTelemetryObserver[] _telemetryObservers = [];
+    private volatile Func<string, bool>? _globalDomainBlocker;
 
     [ThreadStatic]
     private static DnsIpMapping[]? t_dnsMappingScratch;
@@ -87,6 +88,26 @@ public sealed class CaptureEngine : IDisposable
     public CaptureEngine(DeviceRegistry registry)
     {
         _registry = registry;
+    }
+
+    /// <summary>
+    /// Registers a thread-safe global domain predicate (e.g. DNS Sinkhole packs + global blocklist)
+    /// evaluated on the hot DNS forwarding path for redirected LAN devices.
+    /// </summary>
+    public void SetGlobalDomainBlocker(Func<string, bool>? blocker)
+    {
+        _globalDomainBlocker = blocker;
+    }
+
+    internal bool IsDomainBlockedForDevice(NetworkDevice sourceDevice, string domain)
+    {
+        if (sourceDevice.IsBlocked || sourceDevice.IsDomainBlocked(domain))
+        {
+            return true;
+        }
+
+        Func<string, bool>? globalBlocker = _globalDomainBlocker;
+        return globalBlocker is not null && globalBlocker(domain);
     }
 
     public void RegisterTelemetryObserver(IPacketTelemetryObserver observer)
@@ -954,7 +975,7 @@ public sealed class CaptureEngine : IDisposable
                 sourceDevice.RecordDnsQuery();
                 if (PacketPrimitives.TryExtractDnsQueryDomain(frame, l4PayloadOffset, out string domain))
                 {
-                    bool domainBlocked = sourceDevice.IsBlocked || sourceDevice.IsDomainBlocked(domain);
+                    bool domainBlocked = IsDomainBlockedForDevice(sourceDevice, domain);
                     _registry.PublishDnsQuery(sourceDevice, domain, domainBlocked);
                     if (domainBlocked)
                     {

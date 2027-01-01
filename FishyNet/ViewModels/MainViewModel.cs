@@ -32,7 +32,8 @@ public enum AppSection
     LanControl,
     AppMonitor,
     TopologySecurity,
-    HistoryPolicies
+    HistoryPolicies,
+    PoliciesBackup
 }
 
 public sealed class DnsBlocklistPackOption : ObservableObject
@@ -79,6 +80,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly AppMonitorHistoryStore _appHistoryStore;
     private readonly FishyNet.Core.Diagnostics.PerformanceTelemetry? _telemetry;
     private readonly DnsBlocklistService _dnsBlocklists = new();
+    private readonly HostsFileSinkholeService _hostsSinkhole;
     private readonly CompanionWebServer _companionWeb;
     private readonly IAppFirewallController _appFirewall;
     private readonly AppTrafficTracker _appTracker;
@@ -117,6 +119,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isRunningBufferbloatProbe;
     private string _bufferbloatSummaryText = string.Empty;
     private string _miniHudTopActiveText = "Idle";
+    private bool _applyDnsSinkholeToHostPc;
     private bool _intruderGuardEnabled;
     private int _intruderGuestCapKBps;
     private int _ispMonthlyCapGB;
@@ -301,11 +304,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IAppFirewallController? firewallController,
         ISocketTableProvider? socketTableProvider,
         IProcessMetadataResolver? metadataResolver,
-        string? appHistoryPath = null)
+        string? appHistoryPath = null,
+        HostsFileSinkholeService? hostsSinkhole = null)
     {
         _uiDispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _registry = new DeviceRegistry();
         _engine = new CaptureEngine(_registry);
+        _hostsSinkhole = hostsSinkhole ?? new HostsFileSinkholeService();
+        _engine.SetGlobalDomainBlocker(domain =>
+        {
+            if (_dnsBlocklists.TryCheckBlocked(domain, out _))
+            {
+                _dnsBlocklists.RecordBlockedQuery();
+                return true;
+            }
+
+            return IsDomainGloballyBlocked(domain);
+        });
         _profileStore = profileStore ?? new DeviceProfileStore();
         _historyStore = new UsageHistoryStore();
         _appHistoryStore = new AppMonitorHistoryStore(appHistoryPath);
@@ -350,6 +365,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             BlocklistPacks.Add(new DnsBlocklistPackOption(
                 pack.Id, pack.Name, pack.Description, _dnsBlocklists.IsPackEnabled(pack.Id)));
         }
+        _applyDnsSinkholeToHostPc = _profileStore.Preferences.ApplyDnsSinkholeToHostPc;
         _intruderGuardEnabled = _profileStore.Preferences.IntruderGuardEnabled;
         _intruderGuestCapKBps = _profileStore.Preferences.IntruderGuestCapKBps;
         _ispMonthlyCapGB = _profileStore.Preferences.IspMonthlyCapGB;
@@ -434,7 +450,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _dnsBlocklists.SetPackEnabled(pack.Id, pack.IsEnabled);
                 _profileStore.Preferences.EnabledBlocklistPacks = [.. _dnsBlocklists.EnabledPackIds];
                 _profileStore.Save();
-                StatusMessage = $"DNS Blocklist '{pack.Name}' is now {(pack.IsEnabled ? "ENABLED" : "DISABLED")}.";
+                if (_applyDnsSinkholeToHostPc)
+                {
+                    SyncHostPcDnsSinkhole();
+                }
+                else
+                {
+                    StatusMessage = $"DNS Blocklist '{pack.Name}' is now {(pack.IsEnabled ? "ENABLED" : "DISABLED")} (LAN devices).";
+                }
             }
         });
         RestoreAllFirewallRulesCommand = new RelayCommand(() => _ = ExecuteRestoreAllFirewallRulesAsync());
@@ -600,6 +623,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(IsAppMonitorSection));
                 OnPropertyChanged(nameof(IsTopologySecuritySection));
                 OnPropertyChanged(nameof(IsHistoryPoliciesSection));
+                OnPropertyChanged(nameof(IsPoliciesBackupSection));
 
                 if (!_isSyncingSectionAndViewMode)
                 {
@@ -636,6 +660,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsAppMonitorSection => _activeSection == AppSection.AppMonitor;
     public bool IsTopologySecuritySection => _activeSection == AppSection.TopologySecurity;
     public bool IsHistoryPoliciesSection => _activeSection == AppSection.HistoryPolicies;
+    public bool IsPoliciesBackupSection => _activeSection == AppSection.PoliciesBackup;
 
     public string ThemePaletteId
     {
@@ -1168,6 +1193,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _miniHudTopActiveText;
         private set => SetProperty(ref _miniHudTopActiveText, value);
+    }
+
+    public bool ApplyDnsSinkholeToHostPc
+    {
+        get => _applyDnsSinkholeToHostPc;
+        set
+        {
+            if (SetProperty(ref _applyDnsSinkholeToHostPc, value))
+            {
+                _profileStore.Preferences.ApplyDnsSinkholeToHostPc = value;
+                _profileStore.Save();
+                SyncHostPcDnsSinkhole();
+            }
+        }
+    }
+
+    private void SyncHostPcDnsSinkhole()
+    {
+        if (!_applyDnsSinkholeToHostPc)
+        {
+            HostsSinkholeResult removed = _hostsSinkhole.RemoveSinkholeBlock();
+            StatusMessage = removed.Message;
+            return;
+        }
+
+        IReadOnlyList<string> packDomains = _dnsBlocklists.GetEnabledDomains();
+        List<string> globalDomains = _profileStore.Preferences.GlobalBlockedDomains;
+        IEnumerable<string> combined = globalDomains.Count > 0
+            ? packDomains.Concat(globalDomains)
+            : packDomains;
+
+        HostsSinkholeResult result = _hostsSinkhole.ApplyBlockedDomains(combined);
+        StatusMessage = result.Message;
     }
 
     public bool IntruderGuardEnabled
@@ -3023,6 +3081,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 _profileStore.ReplacePreferences(imported);
                 _dnsBlocklists.SetEnabledPacks(imported.EnabledBlocklistPacks);
+                foreach (DnsBlocklistPackOption opt in BlocklistPacks)
+                {
+                    opt.IsEnabled = _dnsBlocklists.IsPackEnabled(opt.Id);
+                }
+                ApplyDnsSinkholeToHostPc = imported.ApplyDnsSinkholeToHostPc;
+                if (ApplyDnsSinkholeToHostPc)
+                {
+                    SyncHostPcDnsSinkhole();
+                }
                 SmartSchedules.ApplySavedStates(imported.SmartRules);
                 StatusMessage = $"Imported settings backup from {Path.GetFileName(dialog.FileName)}.";
             }

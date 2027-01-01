@@ -13,8 +13,8 @@ namespace FishyNet.Controls;
 /// </summary>
 public sealed class UsageBarChartControl : FrameworkElement
 {
-    private static readonly Brush DefaultDownloadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(56, 189, 248));
-    private static readonly Brush DefaultUploadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(167, 139, 250));
+    private static readonly Brush DefaultDownloadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(46, 196, 182));
+    private static readonly Brush DefaultUploadBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(90, 185, 252));
     private static readonly Brush DefaultHoverBandBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromArgb(28, 255, 255, 255));
     private static readonly Brush DefaultLabelBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromRgb(176, 189, 206));
     private static readonly Brush DefaultTooltipBgBrush = ControlRenderHelper.CreateFrozenSolidBrush(Color.FromArgb(235, 11, 15, 23));

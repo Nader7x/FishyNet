@@ -9,74 +9,70 @@
          Ultra-clear glacial slate-mist frosted glass with crisp ice-blue accents
          ========================================================================= -->
 
-    <Color x:Key="WindowBackdropColor">#5909121C</Color>
-    <Color x:Key="WindowSolidFallbackColor">#FF09121C</Color>
-    <Color x:Key="GlassPrimaryColor">#3A101E2E</Color>
-    <Color x:Key="GlassElevatedColor">#57172A40</Color>
-    <Color x:Key="GlassHoverColor">#70203854</Color>
-    <Color x:Key="SpecularTopLeftColor">#6CE0F2FE</Color>
-    <Color x:Key="BorderEdgeColor">#38E0F2FE</Color>
-    <Color x:Key="SubtleBorderColor">#20FFFFFF</Color>
-    <Color x:Key="ControlFillColor">#380B1622</Color>
-    <Color x:Key="RowHoverColor">#28203854</Color>
-    <Color x:Key="RowSelectedColor">#3838BDF8</Color>
-    <Color x:Key="DataGridGridLineColor">#14FFFFFF</Color>
-    <Color x:Key="TooltipBgColor">#D90B1724</Color>
+    <Color x:Key="WindowBackdropColor">#EB08101A</Color>
+    <Color x:Key="WindowSolidFallbackColor">#FF08101A</Color>
+    <Color x:Key="GlassPrimaryColor">#F20F1826</Color>
+    <Color x:Key="GlassElevatedColor">#FA142032</Color>
+    <Color x:Key="GlassHoverColor">#FF1A2A40</Color>
+    <Color x:Key="SpecularTopLeftColor">#22E0F2FE</Color>
+    <Color x:Key="BorderEdgeColor">#26E0F2FE</Color>
+    <Color x:Key="SubtleBorderColor">#16E0F2FE</Color>
+    <Color x:Key="ControlFillColor">#FF0B1420</Color>
+    <Color x:Key="RowHoverColor">#381A2A40</Color>
+    <Color x:Key="RowSelectedColor">#2638BDF8</Color>
+    <Color x:Key="DataGridGridLineColor">#10E0F2FE</Color>
+    <Color x:Key="TooltipBgColor">#F50B1420</Color>
 
     <Color x:Key="ActiveAccentColor">#FF38BDF8</Color>
-    <Color x:Key="ActiveAccentDimColor">#3038BDF8</Color>
+    <Color x:Key="ActiveAccentDimColor">#2438BDF8</Color>
     <Color x:Key="ActiveAccentForegroundColor">#FF031524</Color>
 
-    <Color x:Key="TextPrimaryColor">#FFF8FCFF</Color>
-    <Color x:Key="TextSecondaryColor">#FFB8CEE2</Color>
-    <Color x:Key="TextMutedColor">#FF8AA4BE</Color>
+    <Color x:Key="TextPrimaryColor">#FFF0F7FF</Color>
+    <Color x:Key="TextSecondaryColor">#FFA5BBD2</Color>
+    <Color x:Key="TextMutedColor">#FF7B93AC</Color>
 
-    <Color x:Key="RxColor">#FF22D3EE</Color>
-    <Color x:Key="TxColor">#FF818CF8</Color>
-    <Color x:Key="WarnColor">#FFFBBF24</Color>
+    <Color x:Key="RxColor">#FF2EC4B6</Color>
+    <Color x:Key="TxColor">#FF5AB9FC</Color>
+    <Color x:Key="WarnColor">#FFF29F6D</Color>
     <Color x:Key="DangerColor">#FFFB7185</Color>
-    <Color x:Key="HealthyColor">#FF2DD4BF</Color>
-    <Color x:Key="AppMonitorColor">#FF38BDF8</Color>
-    <Color x:Key="WebMonitorColor">#FF22D3EE</Color>
+    <Color x:Key="HealthyColor">#FF2EC4B6</Color>
+    <Color x:Key="AppMonitorColor">#FF2EC4B6</Color>
+    <Color x:Key="WebMonitorColor">#FF5AB9FC</Color>
 
     <!-- Legacy Color Aliases -->
-    <Color x:Key="CanvasBgColor">#5909121C</Color>
-    <Color x:Key="SurfaceBgColor">#3A101E2E</Color>
-    <Color x:Key="SubtleBgColor">#420D1926</Color>
-    <Color x:Key="ElevatedBgColor">#57172A40</Color>
-    <Color x:Key="HoverBgColor">#70203854</Color>
-    <Color x:Key="BorderColor">#20FFFFFF</Color>
-    <Color x:Key="BorderActiveColor">#38E0F2FE</Color>
-    <Color x:Key="AccentEmeraldColor">#FF2DD4BF</Color>
-    <Color x:Key="AccentSkyColor">#FF38BDF8</Color>
-    <Color x:Key="AccentVioletColor">#FF818CF8</Color>
-    <Color x:Key="AccentAmberColor">#FFFBBF24</Color>
+    <Color x:Key="CanvasBgColor">#EB08101A</Color>
+    <Color x:Key="SurfaceBgColor">#F20F1826</Color>
+    <Color x:Key="SubtleBgColor">#FF0B1420</Color>
+    <Color x:Key="ElevatedBgColor">#FA142032</Color>
+    <Color x:Key="HoverBgColor">#FF1A2A40</Color>
+    <Color x:Key="BorderColor">#16E0F2FE</Color>
+    <Color x:Key="BorderActiveColor">#26E0F2FE</Color>
+    <Color x:Key="AccentEmeraldColor">#FF2EC4B6</Color>
+    <Color x:Key="AccentSkyColor">#FF5AB9FC</Color>
+    <Color x:Key="AccentVioletColor">#FF5AB9FC</Color>
+    <Color x:Key="AccentAmberColor">#FFF29F6D</Color>
     <Color x:Key="AccentCrimsonColor">#FFFB7185</Color>
 
-    <!-- Frosted Glass Surface & Rim Brushes -->
+    <!-- Surface & Rim Brushes -->
     <SolidColorBrush x:Key="WindowBackdropBrush" Color="{StaticResource WindowBackdropColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="WindowSolidFallbackBrush" Color="{StaticResource WindowSolidFallbackColor}" po:Freeze="True" />
 
-    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#47162A40" Offset="0.0" />
-        <GradientStop Color="#33101E2E" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfacePrimaryBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#F5121D2D" Offset="0.0" />
+        <GradientStop Color="#F20D1623" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#661F3854" Offset="0.0" />
-        <GradientStop Color="#52172A40" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceElevatedBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FA172538" Offset="0.0" />
+        <GradientStop Color="#F5121D2D" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="#7D29486B" Offset="0.0" />
-        <GradientStop Color="#69203854" Offset="1.0" />
+    <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+        <GradientStop Color="#FF1E3048" Offset="0.0" />
+        <GradientStop Color="#FF172538" Offset="1.0" />
     </LinearGradientBrush>
 
-    <LinearGradientBrush x:Key="GlassSpecularRimBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-        <GradientStop Color="{StaticResource SpecularTopLeftColor}" Offset="0.0" />
-        <GradientStop Color="{StaticResource SubtleBorderColor}" Offset="0.48" />
-        <GradientStop Color="{StaticResource BorderEdgeColor}" Offset="1.0" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassSpecularRimBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />
 
     <SolidColorBrush x:Key="BorderEdgeBrush" Color="{StaticResource BorderEdgeColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="SubtleBorderBrush" Color="{StaticResource SubtleBorderColor}" po:Freeze="True" />
@@ -95,7 +91,7 @@
     <SolidColorBrush x:Key="RxAccentBrush" Color="{StaticResource RxColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="TxAccentBrush" Color="{StaticResource TxColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="WarnAccentBrush" Color="{StaticResource WarnColor}" po:Freeze="True" />
-    <SolidColorBrush x:Key="WarnSurfaceBrush" Color="#33FBBF24" po:Freeze="True" />
+    <SolidColorBrush x:Key="WarnSurfaceBrush" Color="#29F29F6D" po:Freeze="True" />
     <SolidColorBrush x:Key="DangerAccentBrush" Color="{StaticResource DangerColor}" po:Freeze="True" />
     <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#33FB7185" po:Freeze="True" />
     <SolidColorBrush x:Key="DangerHoverBrush" Color="#52FB7185" po:Freeze="True" />
