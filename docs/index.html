@@ -268,8 +268,13 @@
 .fn-preview .fn-row { background: var(--sh-card, #131a28); }
 .fn-preview .fn-bar > i { background: var(--sh-accent, #5ab9fc); }
 
+/* Prevent fixed-height section overlap on any viewport */
+main > .section { height: auto !important; min-height: min(100svh, 900px); padding-top: 96px; padding-bottom: 80px; }
+#features, #gallery, #privacy { background: var(--p-surface); }
+#showcase, #architecture { background: var(--p-bg); }
+
 /* Showcase gallery */
-.fn-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; }
+.fn-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 8px; }
 .fn-gallery img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--fn-line); transition: transform 0.25s ease; }
 .fn-gallery img:hover { transform: scale(1.02); }
 
@@ -601,6 +606,15 @@ moments: counter-rolls (#features)
           </div>
           <img class="fn-brand-banner" src="assets/fishynet-banner.png" alt="FishyNet project banner">
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3b: Visual Showcase Gallery -->
+  <section class="section" id="gallery" aria-labelledby="gallery-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="gallery-h">Traffic monitor and usage ledger. <span class="muted">Clear dashboards built for dark desktops.</span></h2>
       </div>
       <div class="fn-gallery">
         <img src="assets/showcase/app-monitor.jpg" alt="FishyNet App and Website Traffic Monitor interface showing process bandwidth bars and Windows Firewall Active status" width="1408" height="768" loading="lazy">
