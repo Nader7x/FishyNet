@@ -23,12 +23,13 @@ public partial class MainWindow : Window
     private bool _hasShownTrayNotice;
     private bool _backdropEventsHooked;
 
-    public MainWindow(MainViewModel viewModel)
+    public MainWindow(MainViewModel viewModel, bool startedMinimized = false)
     {
         InitializeComponent();
         PreviewKeyDown += OnWindowPreviewKeyDown;
         TryLoadWindowIcon();
         _viewModel = viewModel;
+        _hasShownTrayNotice = startedMinimized;
         DataContext = _viewModel;
 
         _viewModel.RequestShowWindow += RestoreFromTray;
@@ -224,6 +225,7 @@ public partial class MainWindow : Window
     public void RestoreFromTray()
     {
         _viewModel.SetWindowVisibility(true);
+        ShowInTaskbar = true;
         Show();
         if (WindowState == WindowState.Minimized)
         {

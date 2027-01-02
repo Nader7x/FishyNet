@@ -64,6 +64,7 @@ Only two narrow outbound network requests exist in the application:
 - **Administrator Privileges:** Required (via `app.manifest`) for raw packet capture, LAN bandwidth shaping, ARP spoof detection, and Windows Firewall rule management.
 - **Windows Firewall Rules:** Per-application blocking uses `netsh advfirewall` with injection-safe argument lists to create and remove rules prefixed with `FishyNet_Block_`. No unrelated firewall rules are modified.
 - **Opt-In Local Windows `hosts` File Sinkhole:** Disabled by default. When you enable **Apply DNS Sinkhole to This PC**, FishyNet writes a cleanly tagged block (`# BEGIN FishyNet Sinkhole` ... `# END FishyNet Sinkhole`) in `%SystemRoot%\System32\drivers\etc\hosts` and flushes the Windows DNS cache (`ipconfig /flushdns`). Existing user entries outside the markers are preserved untouched, and disabling the option removes the entire managed block.
+- **Optional Windows Startup Task:** If enabled during installation or via **Start with Windows**, FishyNet registers a local Windows Task Scheduler logon task (`FishyNet`) for your interactive user account with `HighestAvailable` privileges to launch `FishyNet.exe --minimized`. It is removed automatically on uninstall or when unchecked in the app.
 
 ---
 

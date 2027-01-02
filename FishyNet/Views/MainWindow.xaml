@@ -2269,6 +2269,13 @@
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,2,0,12" />
 
+                                <CheckBox IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                                          Content="Start with Windows (elevated, minimized to tray)"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextPrimaryBrush}"
+                                          Margin="0,0,0,12"
+                                          ToolTip="Registers an interactive elevated Task Scheduler logon task (works on battery, no UAC prompt at login)" />
+
                                 <WrapPanel Orientation="Horizontal" Margin="0,0,0,10" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,12,4" VerticalAlignment="Center">
                                         <TextBlock Text="Cap (GB):" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />

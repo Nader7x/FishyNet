@@ -100,6 +100,7 @@ body { background: var(--p-bg); color: var(--p-ink); }
     <li><strong>Administrator privileges:</strong> Required via <code>app.manifest</code> for raw packet capture, shaping, ARP checks, and Windows Firewall rule management.</li>
     <li><strong>Windows Firewall rules:</strong> Per-app blocking creates and removes deterministic rules prefixed with <code>FishyNet_Block_</code> via injection-safe <code>netsh advfirewall</code> calls.</li>
     <li><strong>Opt-in local <code>hosts</code> file sinkhole:</strong> Disabled by default. When enabled, FishyNet manages a tagged <code># BEGIN FishyNet Sinkhole</code> … <code># END FishyNet Sinkhole</code> block in <code>%SystemRoot%\System32\drivers\etc\hosts</code> and flushes DNS, leaving unrelated entries untouched and removing the block when unchecked.</li>
+    <li><strong>Optional Windows startup task:</strong> When enabled during installation or via <em>Start with Windows</em>, FishyNet registers a local Task Scheduler logon task (<code>FishyNet</code>) for your interactive account to launch <code>FishyNet.exe --minimized</code>; it is removed on uninstall or when unchecked.</li>
   </ul>
 
   <h2>5. Logs</h2>

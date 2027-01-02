@@ -81,6 +81,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly FishyNet.Core.Diagnostics.PerformanceTelemetry? _telemetry;
     private readonly DnsBlocklistService _dnsBlocklists = new();
     private readonly HostsFileSinkholeService _hostsSinkhole;
+    private readonly WindowsStartupService _startupService;
     private readonly CompanionWebServer _companionWeb;
     private readonly IAppFirewallController _appFirewall;
     private readonly AppTrafficTracker _appTracker;
@@ -120,6 +121,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _bufferbloatSummaryText = string.Empty;
     private string _miniHudTopActiveText = "Idle";
     private bool _applyDnsSinkholeToHostPc;
+    private bool _startWithWindows;
     private bool _intruderGuardEnabled;
     private int _intruderGuestCapKBps;
     private int _ispMonthlyCapGB;
@@ -305,12 +307,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ISocketTableProvider? socketTableProvider,
         IProcessMetadataResolver? metadataResolver,
         string? appHistoryPath = null,
-        HostsFileSinkholeService? hostsSinkhole = null)
+        HostsFileSinkholeService? hostsSinkhole = null,
+        WindowsStartupService? startupService = null)
     {
         _uiDispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _registry = new DeviceRegistry();
         _engine = new CaptureEngine(_registry);
         _hostsSinkhole = hostsSinkhole ?? new HostsFileSinkholeService();
+        _startupService = startupService ?? new WindowsStartupService();
         _engine.SetGlobalDomainBlocker(domain =>
         {
             if (_dnsBlocklists.TryCheckBlocked(domain, out _))
@@ -366,6 +370,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 pack.Id, pack.Name, pack.Description, _dnsBlocklists.IsPackEnabled(pack.Id)));
         }
         _applyDnsSinkholeToHostPc = _profileStore.Preferences.ApplyDnsSinkholeToHostPc;
+        _startWithWindows = (Application.Current is not null || startupService is not null) && _startupService.IsEnabled();
         _intruderGuardEnabled = _profileStore.Preferences.IntruderGuardEnabled;
         _intruderGuestCapKBps = _profileStore.Preferences.IntruderGuestCapKBps;
         _ispMonthlyCapGB = _profileStore.Preferences.IspMonthlyCapGB;
@@ -1193,6 +1198,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _miniHudTopActiveText;
         private set => SetProperty(ref _miniHudTopActiveText, value);
+    }
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (_startWithWindows == value) return;
+
+            StartupTaskResult result = value
+                ? _startupService.Enable()
+                : _startupService.Disable();
+
+            _startWithWindows = result.IsEnabled;
+            OnPropertyChanged();
+            StatusMessage = result.Message;
+        }
     }
 
     public bool ApplyDnsSinkholeToHostPc

@@ -70,21 +70,21 @@
     </Component>
 
     <CustomAction Id="CreateStartupTask"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="[System64Folder]schtasks.exe /Create /TN &quot;FishyNet&quot; /TR &quot;\&quot;[INSTALLFOLDER]FishyNet.exe\&quot; --minimized&quot; /SC ONLOGON /RL HIGHEST /F"
+                  FileRef="FishyNetExecutable"
+                  ExeCommand="--register-startup"
                   Execute="deferred"
-                  Impersonate="no"
+                  Impersonate="yes"
                   Return="ignore" />
 
     <CustomAction Id="DeleteStartupTask"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="[System64Folder]schtasks.exe /Delete /TN &quot;FishyNet&quot; /F"
+                  FileRef="FishyNetExecutable"
+                  ExeCommand="--unregister-startup"
                   Execute="deferred"
-                  Impersonate="no"
+                  Impersonate="yes"
                   Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="CreateStartupTask" After="InstallFiles" Condition="&amp;StartupFeature=3" />
+      <Custom Action="CreateStartupTask" After="InstallFiles" Condition="&amp;StartupFeature=3 OR (!StartupFeature=3 AND NOT REMOVE=&quot;ALL&quot;)" />
       <Custom Action="DeleteStartupTask" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; OR &amp;StartupFeature=2" />
     </InstallExecuteSequence>
 

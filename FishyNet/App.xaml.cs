@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using FishyNet.Features;
 using FishyNet.ViewModels;
 using FishyNet.Views;
 
@@ -14,22 +15,43 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        CleanupLegacyProcessesAndBackups();
+        // Installer / CLI hooks for registering or removing the interactive elevated logon task
+        if (e.Args.Any(a => string.Equals(a, "--register-startup", StringComparison.OrdinalIgnoreCase)))
+        {
+            StartupTaskResult reg = new WindowsStartupService().Enable();
+            Shutdown(reg.Success ? 0 : 1);
+            return;
+        }
 
-        _mainViewModel = new MainViewModel();
-        var mainWindow = new MainWindow(_mainViewModel);
-        MainWindow = mainWindow;
+        if (e.Args.Any(a => string.Equals(a, "--unregister-startup", StringComparison.OrdinalIgnoreCase)))
+        {
+            StartupTaskResult unreg = new WindowsStartupService().Disable();
+            Shutdown(unreg.Success ? 0 : 1);
+            return;
+        }
+
+        CleanupLegacyProcessesAndBackups();
 
         bool startMinimized = e.Args.Any(a =>
             string.Equals(a, "minimize", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "-m", StringComparison.OrdinalIgnoreCase));
 
-        mainWindow.Show();
+        _mainViewModel = new MainViewModel();
+        var mainWindow = new MainWindow(_mainViewModel, startMinimized);
+        MainWindow = mainWindow;
+
         if (startMinimized)
         {
+            mainWindow.ShowActivated = false;
+            mainWindow.ShowInTaskbar = false;
             mainWindow.WindowState = WindowState.Minimized;
+            mainWindow.Show();
             mainWindow.Hide();
+        }
+        else
+        {
+            mainWindow.Show();
         }
     }
 
